@@ -1,5 +1,8 @@
 package com.example.gaja_prueba1.ui.screen
 
+import com.example.gaja_prueba1.ui.components.ServiceLoading
+import com.example.gaja_prueba1.ui.components.SlowServiceNotice
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +26,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,7 +74,7 @@ private data class ReservationDetailStatus(
 fun MyReservationsScreen(
     email: String,
     onBack: () -> Unit,
-    viewModel: MyReservationsViewModel = viewModel()
+    viewModel: MyReservationsViewModel = viewModel(key = "mis-reservas:$email")
 ) {
     val reservations by viewModel.reservations.collectAsState()
     val state by viewModel.uiState.collectAsState()
@@ -292,7 +294,9 @@ fun MyReservationsScreen(
             }
         }
 
-        if (state.error != null && reservations.isNotEmpty()) {
+        SlowServiceNotice(state.isLoading && visibleReservations.isNotEmpty())
+
+        if (state.error != null && visibleReservations.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -318,22 +322,10 @@ fun MyReservationsScreen(
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) {
             when {
-                state.isLoading && reservations.isEmpty() -> {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        CircularProgressIndicator()
-                        Text(
-                            text = "Cargando tus reservas…",
-                            modifier = Modifier.padding(top = 12.dp),
-                            color = EspaciosPalette.Slate
-                        )
-                    }
-                }
+                state.isLoading && visibleReservations.isEmpty() ->
+                    ServiceLoading("Cargando tus reservas…", Modifier.fillMaxSize())
 
-                state.error != null && reservations.isEmpty() -> OfflineErrorScreen(
+                state.error != null && visibleReservations.isEmpty() -> OfflineErrorScreen(
                     message = state.error.orEmpty(),
                     onRetry = { viewModel.loadReservations(email) },
                     modifier = Modifier.fillMaxSize()

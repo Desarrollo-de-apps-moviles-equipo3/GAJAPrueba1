@@ -43,6 +43,33 @@ class CalendarViewModelTest {
     }
 
     @Test
+    fun usuarioConsultaSoloHorariosDelEspacioElegidoYConservaLaDistincionEntreErrorYVacio() {
+        val queries = mutableListOf<String>()
+        var shouldFail = false
+        val vm = CalendarViewModel(FakeSpacesRepository(spaces), FakeBlocksRepository()) { _, name ->
+            queries += name
+            if (shouldFail) error("Sin conexión")
+            if (name == "Cancha Fútbol A") setOf("10:00 - 11:00") else emptySet()
+        }
+
+        vm.refresh()
+        assertTrue(vm.uiState.value.reservations.isNotEmpty())
+        assertTrue(queries.all { it == "Cancha Fútbol A" })
+        assertFalse(vm.uiState.value.isLoadingAvailability)
+
+        shouldFail = true
+        vm.onSelectSpace("futbol-b")
+        assertNotNull(vm.uiState.value.availabilityError)
+        assertTrue(vm.uiState.value.reservations.isEmpty())
+
+        shouldFail = false
+        vm.refresh()
+        assertNull(vm.uiState.value.availabilityError)
+        assertTrue(vm.uiState.value.reservations.isEmpty())
+        assertEquals("Cancha Fútbol B", queries.last())
+    }
+
+    @Test
     fun seleccionaElPrimerEspacioHabilitado() {
         val vm = vm()
         vm.refresh()

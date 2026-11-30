@@ -7,14 +7,17 @@ import com.example.gaja_prueba1.model.BlocksRepository
 import com.example.gaja_prueba1.model.Booking
 import com.example.gaja_prueba1.model.BookingsRepository
 import com.example.gaja_prueba1.model.RemoteBlocksRepository
-import com.example.gaja_prueba1.model.RemoteBookingsRepository
+import com.example.gaja_prueba1.model.RemoteReservationsRepository
+import com.example.gaja_prueba1.model.SpaceAvailability
 import com.example.gaja_prueba1.model.RemoteSpacesRepository
 import com.example.gaja_prueba1.model.Space
 import com.example.gaja_prueba1.model.SpacesRepository
 import com.example.gaja_prueba1.model.filterSpaces
 import com.example.gaja_prueba1.validation.ReservationValidator
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +40,8 @@ data class CalendarUiState(
     /** Recarga hecha al tirar hacia abajo, con datos ya en pantalla. */
     val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
+    val isLoadingAvailability: Boolean = false,
+    val availabilityError: String? = null,
     val spaces: List<Space> = emptyList(),
     val blocks: List<BloqueoDto> = emptyList(),
     val reservations: List<Booking> = emptyList(),
@@ -61,20 +66,29 @@ data class CalendarUiState(
 open class CalendarViewModel(
     private val spacesRepository: SpacesRepository = RemoteSpacesRepository(),
     protected val blocksRepository: BlocksRepository = RemoteBlocksRepository(),
-    private val bookingsRepository: BookingsRepository = RemoteBookingsRepository()
+    private val bookingsRepository: BookingsRepository? = null,
+    private val occupied: suspend (String, String) -> Set<String> =
+        RemoteReservationsRepository()::horariosOcupados
 ) : ViewModel() {
+
+    private var refreshJob: Job? = null
+    private var availabilityJob: Job? = null
 
     protected val _uiState = MutableStateFlow(CalendarUiState())
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
 
     /** Pide espacios y bloqueos al servicio. La pantalla lo llama cada vez que se abre el Calendario. */
     fun refresh() {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        availabilityJob?.cancel()
+        refreshJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isLoading = it.spaces.isEmpty(),
                     isRefreshing = it.spaces.isNotEmpty(),
                     errorMessage = null,
+                    availabilityError = null,
+                    isLoadingAvailability = bookingsRepository == null,
                     nowMillis = System.currentTimeMillis()
                 )
             }
@@ -83,7 +97,7 @@ open class CalendarViewModel(
                 val (spaces, blocks, bookings) = coroutineScope {
                     val s = async { spacesRepository.getSpaces() }
                     val b = async { blocksRepository.getAll() }
-                    val r = async { bookingsRepository.getActive() }
+                    val r = async { bookingsRepository?.getActive().orEmpty() }
                     Triple(s.await(), b.await(), r.await())
                 }
                 _uiState.update { state ->
@@ -98,14 +112,15 @@ open class CalendarViewModel(
                         selectedSpaceId = stillValid ?: spaces.firstOrNull { it.available }?.id
                     )
                 }
+                loadAvailability()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("GAJA_ESPACIOS", "No se pudo cargar el calendario", e)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
+                        isLoadingAvailability = false,
                         errorMessage = "No pudimos cargar la disponibilidad. Inténtalo de nuevo."
                     )
                 }
@@ -115,18 +130,63 @@ open class CalendarViewModel(
 
     fun onQueryChange(value: String) = _uiState.update { it.copy(query = value) }
 
-    fun onSelectSpace(id: String) = _uiState.update { it.copy(selectedSpaceId = id, selectedDay = null) }
-
-    fun onModeChange(mode: CalendarMode) = _uiState.update { it.copy(mode = mode) }
-
-    fun onPrevious() = _uiState.update {
-        if (it.mode == CalendarMode.Semana) it.copy(weekOffset = it.weekOffset - 1)
-        else it.copy(monthOffset = it.monthOffset - 1, selectedDay = null)
+    fun onSelectSpace(id: String) {
+        _uiState.update { it.copy(selectedSpaceId = id, selectedDay = null) }
+        loadAvailability()
     }
 
-    fun onNext() = _uiState.update {
-        if (it.mode == CalendarMode.Semana) it.copy(weekOffset = it.weekOffset + 1)
-        else it.copy(monthOffset = it.monthOffset + 1, selectedDay = null)
+    fun onModeChange(mode: CalendarMode) {
+        if (_uiState.value.mode == mode) return
+        _uiState.update { it.copy(mode = mode) }
+        loadAvailability()
+    }
+
+    fun onPrevious() = changePeriod(-1)
+
+    fun onNext() = changePeriod(1)
+
+    private fun changePeriod(step: Int) {
+        _uiState.update {
+            if (it.mode == CalendarMode.Semana) it.copy(weekOffset = it.weekOffset + step)
+            else it.copy(monthOffset = it.monthOffset + step, selectedDay = null)
+        }
+        loadAvailability()
+    }
+
+    private fun loadAvailability() {
+        if (bookingsRepository != null) return
+        availabilityJob?.cancel()
+        val state = _uiState.value
+        val space = state.selectedSpace
+        if (space == null || state.isLoading || state.isRefreshing || state.errorMessage != null) {
+            _uiState.update { it.copy(isLoadingAvailability = false) }
+            return
+        }
+
+        val days = when (state.mode) {
+            CalendarMode.Semana -> SpaceAvailability.weekDays(state.nowMillis, state.weekOffset)
+            CalendarMode.Mes -> SpaceAvailability.monthGrid(state.nowMillis, state.monthOffset).cells.filterNotNull()
+        }.filter { it >= state.todayIso }
+
+        _uiState.update { it.copy(isLoadingAvailability = true, availabilityError = null, reservations = emptyList()) }
+        availabilityJob = viewModelScope.launch {
+            try {
+                val bookings = days.chunked(4).flatMap { batch ->
+                    coroutineScope {
+                        batch.map { day ->
+                            async { occupied(day, space.name).map { Booking(space.name, day, it, "") } }
+                        }.awaitAll().flatten()
+                    }
+                }
+                _uiState.update { it.copy(isLoadingAvailability = false, reservations = bookings) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(isLoadingAvailability = false, availabilityError = "No pudimos consultar los horarios ocupados.")
+                }
+            }
+        }
     }
 
     fun onSelectDay(isoDate: String) = _uiState.update { it.copy(selectedDay = isoDate) }

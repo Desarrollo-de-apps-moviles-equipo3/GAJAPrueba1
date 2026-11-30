@@ -11,10 +11,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 data class MyReservationsUiState(
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
     val error: String? = null,
     val cancelError: String? = null,
     val hideError: String? = null,
@@ -27,6 +28,7 @@ data class MyReservationsUiState(
 
 class MyReservationsViewModel : ViewModel() {
     private val repository = RemoteReservationsRepository()
+    private var loadJob: Job? = null
 
     private val _reservations =
         MutableStateFlow<List<ReservationResponse>>(emptyList())
@@ -37,14 +39,16 @@ class MyReservationsViewModel : ViewModel() {
     val uiState: StateFlow<MyReservationsUiState> = _uiState.asStateFlow()
 
     fun loadReservations(email: String) {
+        loadJob?.cancel()
         if (email.isBlank()) {
             _uiState.value = MyReservationsUiState(
+                isLoading = false,
                 error = "No se encontró el correo de la sesión"
             )
             return
         }
 
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
 
             try {
@@ -64,6 +68,7 @@ class MyReservationsViewModel : ViewModel() {
     }
 
     fun cancelReservation(id: Long, email: String) {
+        loadJob?.cancel()
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isLoading = true,
@@ -77,6 +82,7 @@ class MyReservationsViewModel : ViewModel() {
                 _reservations.value = _reservations.value
                     .filterNot { it.id == cancelled.id } + cancelled
                 _uiState.value = MyReservationsUiState(
+                    isLoading = false,
                     cancellationCompleted = true,
                     cancelledReservation = cancelled
                 )
@@ -95,7 +101,7 @@ class MyReservationsViewModel : ViewModel() {
                 throw exception
             } catch (exception: Exception) {
                 val message = when (exception) {
-                    is IOException -> "Sin conexión. No se pudo confirmar la cancelación; tu reserva sigue activa. Inténtalo de nuevo cuando tengas internet."
+                    is IOException -> "Sin conexión. No pudimos confirmar la cancelación. Actualiza tus reservas para comprobar su estado."
                     is HttpException -> when (exception.code()) {
                         409 -> "No se puede cancelar: la reserva está dentro del plazo límite de 2 horas."
                         else -> "El servicio no pudo cancelar la reserva. Inténtalo de nuevo."

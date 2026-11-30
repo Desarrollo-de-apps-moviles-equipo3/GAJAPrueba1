@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.gaja_prueba1.ui.components.SlowServiceNotice
 import com.example.gaja_prueba1.ui.components.GajaButton
 import com.example.gaja_prueba1.ui.components.GajaFilterChip
 import com.example.gaja_prueba1.ui.components.GajaTextField
@@ -182,6 +183,7 @@ fun RegisterProfileScreen(
             }
         }
 
+        SlowServiceNotice(state.isSaving)
         GajaButton(
             text = "Solicitar acceso",
             onClick = viewModel::submit,

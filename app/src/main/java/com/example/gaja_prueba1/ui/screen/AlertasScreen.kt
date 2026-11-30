@@ -19,7 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.gaja_prueba1.ui.components.ServiceLoading
 import com.example.gaja_prueba1.data.remote.AlertResponse
 import com.example.gaja_prueba1.ui.theme.EspaciosPalette
 import com.example.gaja_prueba1.ui.viewmodels.AlertasViewModel
@@ -43,7 +43,7 @@ import com.example.gaja_prueba1.ui.viewmodels.AlertasViewModel
 fun AlertasScreen(
     email: String,
     onBack: () -> Unit,
-    viewModel: AlertasViewModel = viewModel()
+    viewModel: AlertasViewModel = viewModel(key = "alertas:$email")
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -73,12 +73,7 @@ fun AlertasScreen(
         }
 
         when {
-            state.isLoading -> Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = EspaciosPalette.Navy)
-            }
+            state.isLoading -> ServiceLoading("Cargando tus alertas…", Modifier.weight(1f))
 
             state.error != null -> OfflineErrorScreen(
                 message = state.error.orEmpty(),

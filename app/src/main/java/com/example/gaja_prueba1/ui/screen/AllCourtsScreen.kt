@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
@@ -51,6 +50,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gaja_prueba1.ui.components.ServiceLoading
 import com.example.gaja_prueba1.model.AvailabilityPeriod
 import com.example.gaja_prueba1.model.BookingSeason
 import com.example.gaja_prueba1.model.RemoteBlocksRepository
@@ -167,12 +167,10 @@ fun AllCourtsScreen(
         }
 
         if (isLoading || (errorMessage == null && !availabilityError && freeDays == null)) {
-            Box(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = EspaciosPalette.Navy)
-            }
+            ServiceLoading(
+                message = if (isLoading) "Cargando espacios…" else "Consultando horarios disponibles…",
+                modifier = Modifier.weight(1f)
+            )
         } else if (errorMessage != null) {
             OfflineErrorScreen(
                 message = errorMessage,

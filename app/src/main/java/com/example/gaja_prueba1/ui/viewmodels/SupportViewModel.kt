@@ -36,6 +36,7 @@ data class SupportUiState(
     val requests: List<SupportRequest> = emptyList(),
     val previousRequests: List<SupportRequest> = emptyList(),
     val previousError: Boolean = false,
+    val isLoadingPrevious: Boolean = false,
     val reservations: List<ReservationResponse> = emptyList(),
     val isLoadingReservations: Boolean = false,
     val reservationsError: Boolean = false,
@@ -74,16 +75,16 @@ class SupportViewModel(
     fun load(email: String) {
         useAccount(email)
         trackingLoad?.cancel()
-        _uiState.update { it.copy(isLoading = true, errorMessage = null, previousError = false) }
+        _uiState.update { it.copy(isLoading = true, errorMessage = null, previousError = false, isLoadingPrevious = true) }
         trackingLoad = viewModelScope.launch {
             launch {
                 try {
                     val requests = repository.previous(email)
-                    _uiState.update { it.copy(previousRequests = requests) }
+                    _uiState.update { it.copy(previousRequests = requests, isLoadingPrevious = false) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    _uiState.update { it.copy(previousError = true) }
+                    _uiState.update { it.copy(previousError = true, isLoadingPrevious = false) }
                 }
             }
             try {

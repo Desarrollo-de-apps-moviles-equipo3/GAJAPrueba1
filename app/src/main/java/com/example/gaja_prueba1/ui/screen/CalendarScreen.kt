@@ -24,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.gaja_prueba1.ui.components.ServiceLoading
 import com.example.gaja_prueba1.model.SlotStatus
 import com.example.gaja_prueba1.model.Space
 import com.example.gaja_prueba1.model.SpaceAvailability
@@ -146,24 +146,30 @@ fun CalendarContent(
         )
 
         when {
-            state.isLoading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            state.isLoading -> ServiceLoading("Cargando el calendario…")
 
-            state.bookable.isEmpty() && state.errorMessage != null -> ErrorRow(state.errorMessage, onRetry)
+            state.errorMessage != null && (onReserveClick != null || state.bookable.isEmpty()) ->
+                ErrorRow(state.errorMessage, onRetry)
+
+            state.bookable.isEmpty() -> Text("No hay espacios habilitados para reservar.", color = EspaciosPalette.Slate)
 
             else -> {
                 state.errorMessage?.let { ErrorRow(it, onRetry) }
                 SpaceChips(state = state, onSelectSpace = onSelectSpace)
 
                 val space = state.selectedSpace
-                if (space == null) {
+                if (space == null || state.results.none { it.id == space.id }) {
                     Text(
                         text = "Elige un espacio para ver su disponibilidad.",
                         color = EspaciosPalette.Slate
                     )
                 } else {
-                    SelectedSpaceHeader(space = space, onReserveClick = onReserveClick)
+                    SelectedSpaceHeader(
+                        space = space,
+                        onReserveClick = onReserveClick.takeUnless {
+                            state.isLoadingAvailability || state.availabilityError != null
+                        }
+                    )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CalendarMode.entries.forEach { mode ->
@@ -175,7 +181,11 @@ fun CalendarContent(
                         }
                     }
 
-                    if (state.mode == CalendarMode.Semana) {
+                    if (state.isLoadingAvailability) {
+                        ServiceLoading("Consultando horarios ocupados…")
+                    } else if (state.availabilityError != null) {
+                        ErrorRow(state.availabilityError, onRetry)
+                    } else if (state.mode == CalendarMode.Semana) {
                         WeekView(
                             space = space,
                             state = state,

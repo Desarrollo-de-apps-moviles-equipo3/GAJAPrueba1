@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -34,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.gaja_prueba1.ui.components.ServiceLoading
+import com.example.gaja_prueba1.ui.components.SlowServiceNotice
 import com.example.gaja_prueba1.model.SUPPORT_CATEGORIES
 import com.example.gaja_prueba1.model.SupportRequest
 import com.example.gaja_prueba1.model.TicketStatus
@@ -101,9 +102,7 @@ private fun ProfileScaffold(
 @Composable
 private fun ProfileLoadState(state: MyProfileUiState, onRetry: () -> Unit, content: @Composable () -> Unit) {
     when {
-        state.isLoading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
+        state.isLoading -> ServiceLoading("Cargando tu perfil…")
 
         state.user == null || state.errorMessage != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -179,6 +178,7 @@ fun PersonalDataScreen(state: MyProfileUiState, actions: PersonalDataActions) {
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            SlowServiceNotice(form.isSaving)
             GajaButton(text = "Guardar cambios", onClick = actions.onSave, loading = form.isSaving)
         }
     }
@@ -235,6 +235,7 @@ fun ChangePasswordScreen(state: MyProfileUiState, actions: ChangePasswordActions
                 isPassword = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            SlowServiceNotice(form.isSaving)
             GajaButton(text = "Actualizar contraseña", onClick = actions.onSave, loading = form.isSaving)
         }
     }
@@ -302,6 +303,7 @@ fun NotificationsScreen(state: MyProfileUiState, actions: NotificationsActions) 
                     )
                 }
             }
+            SlowServiceNotice(state.isSavingNotifications)
             GajaButton(
                 text = "Guardar preferencias",
                 onClick = actions.onSave,
@@ -382,7 +384,7 @@ fun RequestTrackingScreen(
     ProfileScaffold("Seguimiento de solicitudes", onBack, state.message, onMessageShown) {
         TrackingRefresh(state, onRetry)
 
-        if (!state.isLoading && state.errorMessage == null &&
+        if (!state.isLoading && !state.isLoadingPrevious && !state.previousError && state.errorMessage == null &&
             state.requests.isEmpty() && state.previousRequests.isEmpty()
         ) {
             Text("Aún no has enviado solicitudes.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -394,6 +396,9 @@ fun RequestTrackingScreen(
             Text("Solicitudes anteriores", style = MaterialTheme.typography.titleSmall)
             state.previousRequests.forEach { request -> RequestCard(request) { onOpen(request.code) } }
         }
+        if (state.isLoadingPrevious && !state.isLoading) {
+            ServiceLoading("Cargando solicitudes anteriores…")
+        }
         if (state.previousError) {
             Text("No pudimos consultar las solicitudes anteriores.", color = MaterialTheme.colorScheme.error)
         }
@@ -403,9 +408,7 @@ fun RequestTrackingScreen(
 @Composable
 private fun TrackingRefresh(state: SupportUiState, onRefresh: () -> Unit) {
     if (state.isLoading) {
-        Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
+        ServiceLoading("Cargando solicitudes…")
     } else {
         state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         TextButton(onClick = onRefresh) { Text(if (state.errorMessage == null) "Actualizar" else "Reintentar") }
@@ -558,7 +561,7 @@ fun NewRequestScreen(state: SupportUiState, actions: NewRequestActions) {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         when {
-            state.isLoadingReservations -> Text("Cargando tus reservas…", style = MaterialTheme.typography.bodySmall)
+            state.isLoadingReservations -> ServiceLoading("Cargando tus reservas…")
             state.reservationsError -> TextButton(onClick = actions.onRetryReservations) {
                 Text("Reintentar cargar reservas")
             }
@@ -588,6 +591,7 @@ fun NewRequestScreen(state: SupportUiState, actions: NewRequestActions) {
             minLines = 4,
             modifier = Modifier.fillMaxWidth()
         )
+        SlowServiceNotice(form.isSaving)
         GajaButton(text = "Enviar solicitud", onClick = actions.onSend, loading = form.isSaving)
     }
 }

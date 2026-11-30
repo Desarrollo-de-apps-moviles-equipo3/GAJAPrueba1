@@ -88,10 +88,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.gaja_prueba1.ui.components.ServiceLoading
 import com.example.gaja_prueba1.model.Space
 import com.example.gaja_prueba1.data.remote.AlertResponse
 import com.example.gaja_prueba1.data.remote.ReservationResponse
 import com.example.gaja_prueba1.model.formatDistance
+import com.example.gaja_prueba1.ui.viewmodels.HomeSectionStatus
 import com.example.gaja_prueba1.ui.viewmodels.HomeUiState
 import com.example.gaja_prueba1.ui.viewmodels.HomeViewModel
 import com.example.gaja_prueba1.ui.viewmodels.NearbyState
@@ -157,6 +159,7 @@ fun HomeScreen(
         onQueryChange = viewModel::onQueryChange,
         onCategorySelected = viewModel::onCategorySelected,
         onCategoriesRetry = viewModel::loadCategories,
+        onPersonalRetry = { viewModel.loadPersonalData(userEmail) },
         onRetry = viewModel::loadSpaces,
         onReserveClick = onReserveClick,
         onNearbyClick = {
@@ -196,7 +199,8 @@ fun HomeContent(
     onViewReservations: () -> Unit = {},
     onBrowseCourts: () -> Unit = {},
     onCategorySelected: (String?) -> Unit = {},
-    onCategoriesRetry: () -> Unit = {}
+    onCategoriesRetry: () -> Unit = {},
+    onPersonalRetry: () -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
 
@@ -281,20 +285,20 @@ fun HomeContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             CounterCard(
-                value = if (state.isLoading) null else state.availableSpaces,
+                value = if (state.isLoading || state.errorMessage != null) null else state.availableSpaces,
                 label = "Áreas disponibles",
                 highlight = true,
                 containerColor = com.example.gaja_prueba1.ui.theme.EspaciosPalette.GreenSoft,
                 modifier = Modifier.weight(1f)
             )
             CounterCard(
-                value = if (state.isLoading) null else state.upcomingReservations,
+                value = state.upcomingReservations.takeIf { state.reservationsStatus == HomeSectionStatus.Ready },
                 label = "Próximas reservas",
                 containerColor = com.example.gaja_prueba1.ui.theme.EspaciosPalette.Beige,
                 modifier = Modifier.weight(1f)
             )
             CounterCard(
-                value = if (state.isLoading) null else state.pastReservations,
+                value = state.pastReservations.takeIf { state.reservationsStatus == HomeSectionStatus.Ready },
                 label = "Historial de reservas",
                 containerColor = scheme.surfaceContainerLowest,
                 modifier = Modifier.weight(1f)
@@ -386,16 +390,7 @@ fun HomeContent(
         Spacer(Modifier.height(12.dp))
 
         when {
-            state.isLoading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(220.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = scheme.primary)
-                }
-            }
+            state.isLoading -> ServiceLoading("Cargando espacios…", Modifier.height(180.dp))
 
             state.errorMessage != null -> {
                 MessageBlock(
@@ -470,12 +465,14 @@ fun HomeContent(
 
         WeekReservationsSection(
             reservations = reservations,
+            status = state.reservationsStatus,
+            onRetry = onPersonalRetry,
             onViewReservations = onViewReservations
         )
 
         Spacer(Modifier.height(22.dp))
 
-        HomeAlertsSection(alerts = alerts)
+        HomeAlertsSection(alerts, state.alertsStatus, onPersonalRetry)
 
         Spacer(Modifier.height(28.dp))
     }
@@ -484,6 +481,8 @@ fun HomeContent(
 @Composable
 private fun WeekReservationsSection(
     reservations: List<ReservationResponse>,
+    status: HomeSectionStatus,
+    onRetry: () -> Unit,
     onViewReservations: () -> Unit
 ) {
     val weekDays = remember { homeWeekDays() }
@@ -549,7 +548,14 @@ private fun WeekReservationsSection(
                 }
             }
 
-            if (selectedReservations.isEmpty()) {
+            if (status == HomeSectionStatus.Loading) {
+                ServiceLoading("Cargando tus reservas…")
+            } else if (status == HomeSectionStatus.Error) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("No pudimos cargar tus reservas.", color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onRetry) { Text("Reintentar") }
+                }
+            } else if (selectedReservations.isEmpty()) {
                 Text(
                     text = "No tienes reservas para este día.",
                     modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
@@ -592,7 +598,11 @@ private fun WeekReservationsSection(
 }
 
 @Composable
-private fun HomeAlertsSection(alerts: List<AlertResponse>) {
+private fun HomeAlertsSection(
+    alerts: List<AlertResponse>,
+    status: HomeSectionStatus,
+    onRetry: () -> Unit
+) {
     var showAll by remember { mutableStateOf(false) }
     val visibleAlerts = if (showAll) alerts else alerts.take(2)
     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
@@ -614,7 +624,11 @@ private fun HomeAlertsSection(alerts: List<AlertResponse>) {
         }
         Spacer(Modifier.height(10.dp))
 
-        if (alerts.isEmpty()) {
+        if (status == HomeSectionStatus.Loading) {
+            ServiceLoading("Cargando tus alertas…")
+        } else if (status == HomeSectionStatus.Error) {
+            MessageBlock("No pudimos cargar tus alertas.", "Reintentar", onRetry)
+        } else if (alerts.isEmpty()) {
             GajaCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "No tienes alertas nuevas.",

@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gaja_prueba1.ui.components.ServiceLoading
 import com.example.gaja_prueba1.ui.screen.profile.ProfileActivitySummary
 import com.example.gaja_prueba1.ui.theme.EspaciosPalette
 import com.example.gaja_prueba1.ui.theme.ThemeSettings
@@ -61,7 +62,10 @@ fun ProfileScreen(
     role: String = "",
     activity: ProfileActivityUiState = ProfileActivityUiState(),
     onRetryActivity: () -> Unit = {},
-    onHistory: () -> Unit = {}
+    onHistory: () -> Unit = {},
+    isLoadingProfile: Boolean = false,
+    profileError: String? = null,
+    onRetryProfile: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val preferences = remember {
@@ -141,6 +145,13 @@ fun ProfileScreen(
             }
         }
 
+        when {
+            isLoadingProfile -> ServiceLoading("Cargando tu perfil…")
+            profileError != null -> {
+                Text(profileError, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = onRetryProfile) { Text("Reintentar perfil") }
+            }
+        }
         ProfileActivitySummary(activity, onRetryActivity, onHistory)
 
         Spacer(Modifier.height(12.dp))

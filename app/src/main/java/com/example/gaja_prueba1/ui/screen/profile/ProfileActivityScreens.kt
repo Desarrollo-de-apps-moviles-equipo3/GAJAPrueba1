@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.gaja_prueba1.ui.components.ServiceLoading
 import com.example.gaja_prueba1.model.ProfileHistoryEntry
 import com.example.gaja_prueba1.model.ProfileHistoryStatus
 import com.example.gaja_prueba1.ui.components.GajaCard
@@ -98,7 +98,7 @@ fun ProfileHistoryScreen(state: ProfileActivityUiState, onBack: () -> Unit, onRe
 private fun ActivityFeedback(state: ProfileActivityUiState, onRetry: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
         if (state.isLoading) {
-            CircularProgressIndicator()
+            ServiceLoading("Cargando tu actividad…")
         } else if (state.error != null) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(state.error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)

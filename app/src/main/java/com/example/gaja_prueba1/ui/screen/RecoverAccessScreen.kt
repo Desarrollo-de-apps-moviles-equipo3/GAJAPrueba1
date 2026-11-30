@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.gaja_prueba1.ui.components.SlowServiceNotice
 import com.example.gaja_prueba1.model.RecoverAccessValidator
 import com.example.gaja_prueba1.ui.components.GajaButton
 import com.example.gaja_prueba1.ui.theme.GAJAPrueba1Theme
@@ -180,6 +181,7 @@ private fun RecoverForm(
 
     Spacer(Modifier.height(20.dp))
 
+    SlowServiceNotice(state.isLoading)
     GajaButton(
         text = "Enviar instrucciones",
         onClick = onSubmit,

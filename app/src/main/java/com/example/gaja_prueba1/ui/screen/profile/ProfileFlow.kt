@@ -106,7 +106,10 @@ fun ProfileFlow(
             onLogout = onLogout,
             activity = activityState,
             onRetryActivity = { profileViewModel.loadActivity(email) },
-            onHistory = { destination = ProfileDestination.History }
+            onHistory = { destination = ProfileDestination.History },
+            isLoadingProfile = profileState.isLoading && profileState.user == null,
+            profileError = profileState.errorMessage,
+            onRetryProfile = retryProfile
         )
 
         ProfileDestination.History -> ProfileHistoryScreen(

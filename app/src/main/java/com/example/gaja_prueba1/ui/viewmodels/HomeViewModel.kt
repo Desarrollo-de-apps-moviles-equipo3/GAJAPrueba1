@@ -33,6 +33,8 @@ import java.util.Locale
 
 data class UserLocation(val latitude: Double, val longitude: Double)
 
+enum class HomeSectionStatus { Loading, Ready, Error }
+
 enum class WeatherStatus { Idle, Loading, Loaded, Error }
 
 enum class NearbyState {
@@ -58,6 +60,8 @@ data class HomeUiState(
     val pastReservations: Int = 0,
     val reservations: List<ReservationResponse> = emptyList(),
     val alerts: List<AlertResponse> = emptyList(),
+    val reservationsStatus: HomeSectionStatus = HomeSectionStatus.Loading,
+    val alertsStatus: HomeSectionStatus = HomeSectionStatus.Loading,
     val userLocation: UserLocation? = null,
     val nearby: NearbyState = NearbyState.Idle,
     val weather: Map<String, SpaceWeather> = emptyMap(),
@@ -87,15 +91,27 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var categoryLoad: Job? = null
+    private var personalLoad: Job? = null
 
     init {
         loadSpaces()
     }
 
     fun loadPersonalData(email: String) {
-        if (email.isBlank()) return
+        personalLoad?.cancel()
+        _uiState.update {
+            it.copy(
+                reservations = emptyList(), alerts = emptyList(),
+                reservationsStatus = HomeSectionStatus.Loading, alertsStatus = HomeSectionStatus.Loading
+            )
+        }
+        if (email.isBlank()) {
+            _uiState.update { it.copy(reservationsStatus = HomeSectionStatus.Error, alertsStatus = HomeSectionStatus.Error) }
+            return
+        }
 
-        viewModelScope.launch {
+        personalLoad = viewModelScope.launch {
+          launch {
             try {
                 val reservations = reservationsRepository.listarPorUsuario(email.trim())
                 val today = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
@@ -103,6 +119,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         reservations = reservations,
+                        reservationsStatus = HomeSectionStatus.Ready,
                         upcomingReservations = reservations.count { reservation ->
                             reservation.fecha >= today && reservation.estado.uppercase() in activeStatuses
                         },
@@ -113,20 +130,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                android.util.Log.e("HOME_RESERVATIONS", "No se pudieron cargar las reservas", e)
+            } catch (_: Exception) {
+                _uiState.update { it.copy(reservationsStatus = HomeSectionStatus.Error) }
             }
-        }
+          }
 
-        viewModelScope.launch {
+          launch {
             try {
                 val alerts = alertsRepository.listarPorUsuario(email.trim())
-                _uiState.update { it.copy(alerts = alerts) }
+                _uiState.update { it.copy(alerts = alerts, alertsStatus = HomeSectionStatus.Ready) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                android.util.Log.e("HOME_ALERTS", "No se pudieron cargar las alertas", e)
+            } catch (_: Exception) {
+                _uiState.update { it.copy(alertsStatus = HomeSectionStatus.Error) }
             }
+          }
         }
     }
 

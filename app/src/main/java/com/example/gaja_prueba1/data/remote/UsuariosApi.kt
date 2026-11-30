@@ -32,7 +32,9 @@ data class UsuarioDto(
     val motivoRechazo: String? = null,
     val notifReservas: Boolean = true,
     val notifAlertas: Boolean = true,
-    val creadoEn: String = ""
+    val creadoEn: String = "",
+    val notifCorreo: Boolean? = null,
+    val notifRecordatorios: Boolean? = null
 )
 
 data class RegistroRequestDto(
@@ -50,6 +52,13 @@ data class ActualizarRequestDto(
     val institucion: String? = null,
     val notifReservas: Boolean? = null,
     val notifAlertas: Boolean? = null
+)
+
+data class NotificationPreferencesDto(
+    val notifReservas: Boolean = true,
+    val notifAlertas: Boolean = true,
+    val notifCorreo: Boolean = true,
+    val notifRecordatorios: Boolean = true
 )
 
 data class CambiarPasswordDto(val actual: String, val nueva: String)
@@ -86,6 +95,12 @@ interface UsuariosApi {
 
     @PUT("api/usuarios/{id}")
     suspend fun actualizar(@Path("id") id: Long, @Body body: ActualizarRequestDto): UsuarioDto
+
+    @PATCH("api/usuarios/{id}/preferencias")
+    suspend fun actualizarPreferencias(
+        @Path("id") id: Long,
+        @Body body: NotificationPreferencesDto
+    ): UsuarioDto
 
     @PATCH("api/usuarios/{id}/password")
     suspend fun cambiarPassword(@Path("id") id: Long, @Body body: CambiarPasswordDto)

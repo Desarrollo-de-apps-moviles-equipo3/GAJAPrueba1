@@ -1,5 +1,6 @@
 package com.example.gaja_prueba1.ui.viewmodels
 
+import com.example.gaja_prueba1.data.remote.NotificationPreferencesDto
 import com.example.gaja_prueba1.model.EstadoPerfil
 import com.example.gaja_prueba1.model.Sesion
 import com.example.gaja_prueba1.model.Usuario
@@ -61,6 +62,15 @@ class FakeUsuariosRepository(
             institucion = institucion,
             notifReservas = notifReservas ?: it.notifReservas,
             notifAlertas = notifAlertas ?: it.notifAlertas
+        )
+    }
+
+    override suspend fun updatePreferences(id: Long, preferences: NotificationPreferencesDto): Usuario = action(id) {
+        it.copy(
+            notifReservas = preferences.notifReservas,
+            notifAlertas = preferences.notifAlertas,
+            notifCorreo = preferences.notifCorreo,
+            notifRecordatorios = preferences.notifRecordatorios
         )
     }
 

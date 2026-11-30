@@ -10,6 +10,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,8 +39,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gaja_prueba1.ui.screen.profile.ProfileActivitySummary
 import com.example.gaja_prueba1.ui.theme.EspaciosPalette
 import com.example.gaja_prueba1.ui.theme.ThemeSettings
+import com.example.gaja_prueba1.ui.viewmodels.ProfileActivityUiState
 import com.example.gaja_prueba1.util.ProfilePhotoStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,7 +58,10 @@ fun ProfileScreen(
     onLogout: () -> Unit,
     onNotifications: () -> Unit = {},
     onHelp: () -> Unit = {},
-    role: String = ""
+    role: String = "",
+    activity: ProfileActivityUiState = ProfileActivityUiState(),
+    onRetryActivity: () -> Unit = {},
+    onHistory: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val preferences = remember {
@@ -90,7 +97,11 @@ fun ProfileScreen(
         .take(2).joinToString("") { it.first().uppercase() }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(EspaciosPalette.Cream).padding(horizontal = 16.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(EspaciosPalette.Cream)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
@@ -129,6 +140,10 @@ fun ProfileScreen(
                 Text(role, color = EspaciosPalette.Slate, fontSize = 12.sp)
             }
         }
+
+        ProfileActivitySummary(activity, onRetryActivity, onHistory)
+
+        Spacer(Modifier.height(12.dp))
 
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(EspaciosPalette.White)

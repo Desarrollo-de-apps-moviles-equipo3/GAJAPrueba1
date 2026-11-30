@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -100,7 +102,7 @@ private fun ProfileLoadState(state: MyProfileUiState, onRetry: () -> Unit, conte
             CircularProgressIndicator()
         }
 
-        state.user == null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        state.user == null || state.errorMessage != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = state.errorMessage ?: "No pudimos cargar tu perfil.",
                 color = MaterialTheme.colorScheme.error
@@ -207,6 +209,7 @@ fun ChangePasswordScreen(state: MyProfileUiState, actions: ChangePasswordActions
                 value = form.actual,
                 onValueChange = actions.onCurrentChange,
                 label = "Contraseña actual",
+                leadingIcon = Icons.Outlined.Lock,
                 errorText = form.actualError,
                 isPassword = true,
                 modifier = Modifier.fillMaxWidth()
@@ -215,6 +218,7 @@ fun ChangePasswordScreen(state: MyProfileUiState, actions: ChangePasswordActions
                 value = form.nueva,
                 onValueChange = actions.onNewChange,
                 label = "Contraseña nueva",
+                leadingIcon = Icons.Outlined.Lock,
                 errorText = form.nuevaError,
                 isPassword = true,
                 modifier = Modifier.fillMaxWidth()
@@ -222,12 +226,13 @@ fun ChangePasswordScreen(state: MyProfileUiState, actions: ChangePasswordActions
             GajaTextField(
                 value = form.confirmacion,
                 onValueChange = actions.onConfirmChange,
-                label = "Repite la contraseña nueva",
+                label = "Confirmar nueva contraseña",
+                leadingIcon = Icons.Outlined.Lock,
                 errorText = form.confirmacionError,
                 isPassword = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            GajaButton(text = "Cambiar contraseña", onClick = actions.onSave, loading = form.isSaving)
+            GajaButton(text = "Actualizar contraseña", onClick = actions.onSave, loading = form.isSaving)
         }
     }
 }
@@ -241,7 +246,10 @@ class NotificationsActions(
     val onRetry: () -> Unit,
     val onMessageShown: () -> Unit,
     val onReservationAlertsChange: (Boolean) -> Unit,
-    val onAlertsChange: (Boolean) -> Unit
+    val onAlertsChange: (Boolean) -> Unit,
+    val onEmailAlertsChange: (Boolean) -> Unit,
+    val onReminderAlertsChange: (Boolean) -> Unit,
+    val onSave: () -> Unit
 )
 
 @Composable
@@ -249,24 +257,54 @@ fun NotificationsScreen(state: MyProfileUiState, actions: NotificationsActions) 
     ProfileScaffold("Notificaciones", actions.onBack, state.message, actions.onMessageShown) {
         ProfileLoadState(state, actions.onRetry) {
             val user = state.user!!
+            val preferences = state.notifications
+            val enabled = !state.isSavingNotifications
+
+            Text("Canales", style = MaterialTheme.typography.titleSmall)
+            GajaCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    SwitchRow(
+                        title = "Correo electrónico",
+                        description = user.email,
+                        checked = preferences.notifCorreo,
+                        enabled = enabled,
+                        onCheckedChange = actions.onEmailAlertsChange
+                    )
+                }
+            }
+
+            Text("Avisarme sobre", style = MaterialTheme.typography.titleSmall)
             GajaCard(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     SwitchRow(
-                        title = "Estado de mis reservas",
-                        description = "Avisos cuando una reserva se aprueba, se rechaza o se cancela.",
-                        checked = user.notifReservas,
-                        enabled = !state.isSavingNotifications,
+                        title = "Estado de mis solicitudes",
+                        description = "Aprobaciones, rechazos y cancelaciones.",
+                        checked = preferences.notifReservas,
+                        enabled = enabled,
                         onCheckedChange = actions.onReservationAlertsChange
                     )
                     SwitchRow(
-                        title = "Alertas generales",
-                        description = "Avisos de cambios en espacios y horarios.",
-                        checked = user.notifAlertas,
-                        enabled = !state.isSavingNotifications,
+                        title = "Recordatorio de reserva",
+                        description = "Antes de que comience una reserva.",
+                        checked = preferences.notifRecordatorios,
+                        enabled = enabled,
+                        onCheckedChange = actions.onReminderAlertsChange
+                    )
+                    SwitchRow(
+                        title = "Cambios en espacios",
+                        description = "Bloqueos y cambios de horario.",
+                        checked = preferences.notifAlertas,
+                        enabled = enabled,
                         onCheckedChange = actions.onAlertsChange
                     )
                 }
             }
+            GajaButton(
+                text = "Guardar preferencias",
+                onClick = actions.onSave,
+                enabled = state.hasNotificationChanges,
+                loading = state.isSavingNotifications
+            )
         }
     }
 }

@@ -4,6 +4,7 @@ import com.example.gaja_prueba1.data.remote.ActualizarRequestDto
 import com.example.gaja_prueba1.data.remote.CambiarPasswordDto
 import com.example.gaja_prueba1.data.remote.LoginRequestDto
 import com.example.gaja_prueba1.data.remote.LoginResponseDto
+import com.example.gaja_prueba1.data.remote.NotificationPreferencesDto
 import com.example.gaja_prueba1.data.remote.RechazoDto
 import com.example.gaja_prueba1.data.remote.RegistroRequestDto
 import com.example.gaja_prueba1.data.remote.SesionDto
@@ -81,6 +82,18 @@ class InMemoryUsuariosApi : UsuariosApi {
         check()
         lastUpdate = body
         return replace(id) { it.copy(nombre = body.nombre, telefono = body.telefono, institucion = body.institucion) }
+    }
+
+    override suspend fun actualizarPreferencias(id: Long, body: NotificationPreferencesDto): UsuarioDto {
+        check()
+        return replace(id) {
+            it.copy(
+                notifReservas = body.notifReservas,
+                notifAlertas = body.notifAlertas,
+                notifCorreo = body.notifCorreo,
+                notifRecordatorios = body.notifRecordatorios
+            )
+        }
     }
 
     override suspend fun cambiarPassword(id: Long, body: CambiarPasswordDto) {

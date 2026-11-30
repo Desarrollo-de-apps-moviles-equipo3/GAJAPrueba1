@@ -193,20 +193,28 @@ class MyProfileViewModelTest {
     }
 
     @Test
-    fun apagarYEncenderLasNotificacionesSeGuardaEnElServicio() {
+    fun guardaLasPreferenciasJuntasYLasRecargaAlReabrir() {
         val repo = FakeUsuariosRepository(listOf(cadete))
         val vm = vm(repo)
         vm.load("cadete@gaja.cl")
         assertTrue(vm.uiState.value.user!!.notifAlertas)
 
         vm.onAlertsChange(false)
-        assertFalse(vm.uiState.value.user!!.notifAlertas)
-        assertTrue(vm.uiState.value.user!!.notifReservas)
-        assertFalse(repo.users.first().notifAlertas)
+        vm.onEmailAlertsChange(false)
+        vm.onReminderAlertsChange(false)
+        assertTrue(repo.users.first().notifAlertas)
+        vm.onSaveNotifications()
 
-        vm.onReservationAlertsChange(false)
-        assertFalse(vm.uiState.value.user!!.notifReservas)
+        assertFalse(repo.users.first().notifAlertas)
+        assertEquals(cadete.nombre, repo.users.first().nombre)
         assertFalse(vm.uiState.value.isSavingNotifications)
+
+        val reopened = vm(repo)
+        reopened.load(cadete.email)
+        assertFalse(reopened.uiState.value.notifications.notifAlertas)
+        assertFalse(reopened.uiState.value.notifications.notifCorreo)
+        assertFalse(reopened.uiState.value.notifications.notifRecordatorios)
+        assertTrue(reopened.uiState.value.notifications.notifReservas)
     }
 
     @Test
@@ -216,8 +224,10 @@ class MyProfileViewModelTest {
         vm.load("cadete@gaja.cl")
         repo.actionError = "Sin conexión"
         vm.onAlertsChange(false)
+        vm.onSaveNotifications()
 
         assertTrue(vm.uiState.value.user!!.notifAlertas)
+        assertFalse(vm.uiState.value.notifications.notifAlertas)
         assertEquals("Sin conexión", vm.uiState.value.message)
     }
 }

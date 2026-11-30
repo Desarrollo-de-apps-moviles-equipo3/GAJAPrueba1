@@ -4,6 +4,7 @@ import com.example.gaja_prueba1.data.remote.ActualizarRequestDto
 import com.example.gaja_prueba1.data.remote.ApiClient
 import com.example.gaja_prueba1.data.remote.ApiConfig
 import com.example.gaja_prueba1.data.remote.CambiarPasswordDto
+import com.example.gaja_prueba1.data.remote.NotificationPreferencesDto
 import com.example.gaja_prueba1.data.remote.RechazoDto
 import com.example.gaja_prueba1.data.remote.RegistroRequestDto
 import com.example.gaja_prueba1.data.remote.UsuarioDto
@@ -38,7 +39,9 @@ data class Usuario(
     val motivoRechazo: String? = null,
     val notifReservas: Boolean = true,
     val notifAlertas: Boolean = true,
-    val creadoEn: String = ""
+    val creadoEn: String = "",
+    val notifCorreo: Boolean = true,
+    val notifRecordatorios: Boolean = true
 )
 
 /** Fecha de alta lista para mostrar: el servicio manda "2026-11-24T19:30:00Z" y mostramos "2026-11-24". */
@@ -73,6 +76,7 @@ interface UsuariosRepository {
         notifAlertas: Boolean? = null
     ): Usuario
 
+    suspend fun updatePreferences(id: Long, preferences: NotificationPreferencesDto): Usuario
     suspend fun changePassword(id: Long, actual: String, nueva: String)
     suspend fun approve(id: Long): Usuario
     suspend fun reject(id: Long, motivo: String): Usuario
@@ -164,6 +168,9 @@ class RemoteUsuariosRepository(
         ).toUsuario()
     }
 
+    override suspend fun updatePreferences(id: Long, preferences: NotificationPreferencesDto): Usuario =
+        call { api.actualizarPreferencias(id, preferences).toUsuario() }
+
     override suspend fun changePassword(id: Long, actual: String, nueva: String) =
         call { api.cambiarPassword(id, CambiarPasswordDto(actual, nueva)) }
 
@@ -199,7 +206,9 @@ private fun UsuarioDto.toUsuario() = Usuario(
     motivoRechazo = motivoRechazo,
     notifReservas = notifReservas,
     notifAlertas = notifAlertas,
-    creadoEn = creadoEn
+    creadoEn = creadoEn,
+    notifCorreo = notifCorreo ?: true,
+    notifRecordatorios = notifRecordatorios ?: true
 )
 
 /** El servicio responde los errores como {"error": "mensaje"}. */

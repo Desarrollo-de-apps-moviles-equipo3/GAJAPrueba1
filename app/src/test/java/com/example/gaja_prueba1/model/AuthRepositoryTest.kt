@@ -4,6 +4,7 @@ import com.example.gaja_prueba1.data.remote.ActualizarRequestDto
 import com.example.gaja_prueba1.data.remote.CambiarPasswordDto
 import com.example.gaja_prueba1.data.remote.LoginRequestDto
 import com.example.gaja_prueba1.data.remote.LoginResponseDto
+import com.example.gaja_prueba1.data.remote.NotificationPreferencesDto
 import com.example.gaja_prueba1.data.remote.RechazoDto
 import com.example.gaja_prueba1.data.remote.RegistroRequestDto
 import com.example.gaja_prueba1.data.remote.SesionDto
@@ -45,6 +46,7 @@ class AuthRepositoryTest {
         override suspend fun getPorCorreo(email: String): UsuarioDto = TODO()
         override suspend fun getUsuario(id: Long): UsuarioDto = TODO()
         override suspend fun actualizar(id: Long, body: ActualizarRequestDto): UsuarioDto = TODO()
+        override suspend fun actualizarPreferencias(id: Long, body: NotificationPreferencesDto): UsuarioDto = TODO()
         override suspend fun cambiarPassword(id: Long, body: CambiarPasswordDto) = TODO()
         override suspend fun aprobar(id: Long): UsuarioDto = TODO()
         override suspend fun rechazar(id: Long, body: RechazoDto): UsuarioDto = TODO()

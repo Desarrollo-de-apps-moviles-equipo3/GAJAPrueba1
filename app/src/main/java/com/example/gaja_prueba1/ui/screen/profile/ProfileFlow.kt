@@ -14,7 +14,7 @@ import com.example.gaja_prueba1.ui.viewmodels.MyProfileViewModel
 import com.example.gaja_prueba1.ui.viewmodels.SupportViewModel
 
 /** Las pantallas a las que se llega desde la pestaña Perfil. */
-enum class ProfileDestination { Main, PersonalData, ChangePassword, Notifications, Help, NewRequest, Tracking }
+enum class ProfileDestination { Main, PersonalData, ChangePassword, Notifications, History, Help, NewRequest, Tracking }
 
 /**
  * Pestaña Perfil completa: el menú y las pantallas que cuelgan de él.
@@ -26,7 +26,7 @@ fun ProfileFlow(
     email: String,
     onMyReservations: () -> Unit,
     onLogout: () -> Unit,
-    profileViewModel: MyProfileViewModel = viewModel(),
+    profileViewModel: MyProfileViewModel = viewModel(key = "perfil:$email"),
     supportViewModel: SupportViewModel = viewModel(),
     role: String = ""
 ) {
@@ -35,6 +35,7 @@ fun ProfileFlow(
     val backToMenu = {
         profileViewModel.onDiscardPersonal()
         profileViewModel.onClearPassword()
+        profileViewModel.onDiscardNotifications()
         destination = ProfileDestination.Main
     }
     val backToHelp = { destination = ProfileDestination.Help }
@@ -48,7 +49,14 @@ fun ProfileFlow(
     // Cada vez que se abre una pantalla se pide lo último al servicio.
     LaunchedEffect(destination, email) {
         when (destination) {
-            ProfileDestination.Main,
+            ProfileDestination.Main -> {
+                profileViewModel.load(email)
+                profileViewModel.loadActivity(email)
+            }
+
+            ProfileDestination.History -> {
+                if (profileViewModel.activity.value.data == null) profileViewModel.loadActivity(email)
+            }
             ProfileDestination.PersonalData,
             ProfileDestination.ChangePassword,
             ProfileDestination.Notifications -> profileViewModel.load(email)
@@ -59,6 +67,7 @@ fun ProfileFlow(
     }
 
     val profileState by profileViewModel.uiState.collectAsState()
+    val activityState by profileViewModel.activity.collectAsState()
     val supportState by supportViewModel.uiState.collectAsState()
 
     // Al enviarse una solicitud, abrimos el seguimiento.
@@ -81,7 +90,16 @@ fun ProfileFlow(
             onChangePassword = { destination = ProfileDestination.ChangePassword },
             onNotifications = { destination = ProfileDestination.Notifications },
             onHelp = { destination = ProfileDestination.Help },
-            onLogout = onLogout
+            onLogout = onLogout,
+            activity = activityState,
+            onRetryActivity = { profileViewModel.loadActivity(email) },
+            onHistory = { destination = ProfileDestination.History }
+        )
+
+        ProfileDestination.History -> ProfileHistoryScreen(
+            state = activityState,
+            onBack = backToMenu,
+            onRetry = { profileViewModel.loadActivity(email) }
         )
 
         ProfileDestination.PersonalData -> PersonalDataScreen(
@@ -117,7 +135,10 @@ fun ProfileFlow(
                 onRetry = retryProfile,
                 onMessageShown = profileViewModel::onMessageShown,
                 onReservationAlertsChange = profileViewModel::onReservationAlertsChange,
-                onAlertsChange = profileViewModel::onAlertsChange
+                onAlertsChange = profileViewModel::onAlertsChange,
+                onEmailAlertsChange = profileViewModel::onEmailAlertsChange,
+                onReminderAlertsChange = profileViewModel::onReminderAlertsChange,
+                onSave = profileViewModel::onSaveNotifications
             )
         )
 

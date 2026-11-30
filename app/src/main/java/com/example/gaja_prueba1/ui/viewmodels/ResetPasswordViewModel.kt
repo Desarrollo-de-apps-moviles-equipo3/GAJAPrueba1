@@ -6,6 +6,7 @@ import com.example.gaja_prueba1.model.PasswordResetRepository
 import com.example.gaja_prueba1.model.RemotePasswordResetRepository
 import com.example.gaja_prueba1.model.ResetPasswordResult
 import com.example.gaja_prueba1.model.ResetPasswordValidator
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,8 +27,19 @@ class ResetPasswordViewModel(
     private val repository: PasswordResetRepository = RemotePasswordResetRepository()
 ) : ViewModel() {
 
+    private var request: Job? = null
+
     private val _uiState = MutableStateFlow(ResetPasswordUiState())
     val uiState: StateFlow<ResetPasswordUiState> = _uiState.asStateFlow()
+
+    fun prefillEmail(email: String) {
+        _uiState.update { if (it.email.isBlank()) it.copy(email = email) else it }
+    }
+
+    fun reset() {
+        request?.cancel()
+        _uiState.value = ResetPasswordUiState()
+    }
 
     fun onEmailChange(value: String) = _uiState.update { it.copy(email = value, error = null) }
     fun onCodeChange(value: String) = _uiState.update { it.copy(code = value, error = null) }
@@ -36,7 +48,7 @@ class ResetPasswordViewModel(
 
     fun onSubmit() {
         val current = _uiState.value
-        if (current.isLoading) return
+        if (current.isLoading || current.done) return
 
         val error = ResetPasswordValidator.validate(current.email, current.code, current.password, current.confirm)
         if (error != null) {
@@ -44,8 +56,8 @@ class ResetPasswordViewModel(
             return
         }
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+        _uiState.update { it.copy(isLoading = true, error = null) }
+        request = viewModelScope.launch {
             when (val result = repository.reset(current.email, current.code, current.password)) {
                 ResetPasswordResult.Success ->
                     _uiState.update { it.copy(isLoading = false, done = true, password = "", confirm = "") }

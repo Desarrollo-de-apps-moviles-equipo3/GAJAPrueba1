@@ -243,7 +243,7 @@ fun ProfileRequestSentScreen(sent: SentProfile, onBackToLogin: () -> Unit) {
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            "Tu perfil quedó pendiente de aprobación. Te avisaremos por correo.",
+            "Tu perfil quedó pendiente de aprobación. Podrás iniciar sesión cuando lo aprueben.",
             modifier = Modifier.padding(top = 12.dp),
             color = EspaciosPalette.Slate,
             fontSize = 15.sp,

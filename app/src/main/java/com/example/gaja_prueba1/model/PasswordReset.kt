@@ -17,21 +17,25 @@ class RemoteAccessRecoveryRepository(
     private val api: SeguridadApi = ApiClient.create(ApiConfig.USUARIOS_URL, SeguridadApi::class.java)
 ) : AccessRecoveryRepository {
 
-    override suspend fun requestRecovery(identifier: String): RecoverAccessResult =
+    override suspend fun requestRecovery(email: String): RecoverAccessResult =
         withContext(Dispatchers.IO) {
-            val value = identifier.trim().lowercase()
-            // El servicio busca por correo. Si escribió solo un usuario, se responde igual que si no existiera.
-            if (!value.contains("@")) return@withContext RecoverAccessResult.Success
+            RecoverAccessValidator.validate(email)?.let {
+                return@withContext RecoverAccessResult.Error(it)
+            }
             try {
-                api.recuperar(RecuperarRequestDto(value))
+                api.recuperar(RecuperarRequestDto(email.trim().lowercase()))
                 RecoverAccessResult.Success
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: IOException) {
-                RecoverAccessResult.NoConnection
+                RecoverAccessResult.Error("Sin conexión. Revisa tu internet e inténtalo de nuevo.")
             } catch (exception: HttpException) {
-                // Misma respuesta neutra: no se le dice a nadie si el correo existe o si hay un límite.
-                RecoverAccessResult.Success
+                val message = when (exception.code()) {
+                    400 -> "Revisa el correo e inténtalo de nuevo."
+                    429 -> "Demasiadas solicitudes. Intenta más tarde."
+                    else -> "No pudimos solicitar el código. Inténtalo de nuevo."
+                }
+                RecoverAccessResult.Error(message)
             }
         }
 }
@@ -48,8 +52,9 @@ object ResetPasswordValidator {
     fun validate(email: String, code: String, password: String, confirm: String): String? {
         val mail = email.trim()
         return when {
-            mail.isEmpty() || !mail.contains("@") -> "Ingresa el correo con el que pediste el código"
+            RecoverAccessValidator.validate(mail) != null -> "Ingresa el correo con el que pediste el código"
             code.trim().isEmpty() -> "Ingresa el código que llegó a tu correo"
+            code.trim().length > 20 -> "Revisa el código que llegó a tu correo"
             password.length < MIN_PASSWORD -> "La contraseña debe tener al menos $MIN_PASSWORD caracteres"
             password.length > MAX_PASSWORD -> "La contraseña no puede superar $MAX_PASSWORD caracteres"
             password != confirm -> "Las contraseñas no coinciden"

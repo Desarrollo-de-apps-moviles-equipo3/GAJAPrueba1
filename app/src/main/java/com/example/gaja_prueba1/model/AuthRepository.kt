@@ -2,7 +2,6 @@ package com.example.gaja_prueba1.model
 
 import com.example.gaja_prueba1.data.remote.ApiClient
 import com.example.gaja_prueba1.data.remote.ApiConfig
-import com.example.gaja_prueba1.data.remote.AuthSession
 import com.example.gaja_prueba1.data.remote.LoginRequestDto
 import com.example.gaja_prueba1.data.remote.UsuariosApi
 import com.google.gson.JsonParser
@@ -30,8 +29,6 @@ class AuthRepository(
             val normalizedEmail = email.trim().lowercase()
 
             val response = api.login(LoginRequestDto(normalizedEmail, password))
-            // Desde aquí, todas las peticiones a los servicios llevan este token.
-            AuthSession.save(response.token)
             LoginResult.Success(
                 token = response.token,
                 userId = response.email,
@@ -41,16 +38,19 @@ class AuthRepository(
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: HttpException) {
-            // 401: datos incorrectos. 403: perfil pendiente, rechazado o desactivado.
-            LoginResult.Error(
-                Exception(exception.serverMessage() ?: "No pudimos iniciar sesión (error ${exception.code()})")
-            )
+            val fallback = when (exception.code()) {
+                401 -> "Correo o contraseña incorrectos"
+                403 -> "Tu perfil no puede iniciar sesión. Contacta al administrador."
+                429 -> "Tu cuenta está bloqueada temporalmente. Intenta más tarde."
+                else -> "No pudimos iniciar sesión (error ${exception.code()})"
+            }
+            LoginResult.Error(Exception(exception.serverMessage() ?: fallback))
         } catch (exception: IOException) {
             LoginResult.Error(
-                Exception("No pudimos conectar con el servicio de usuarios. Revisa que esté encendido.")
+                Exception("No pudimos conectar con el servicio de usuarios. Revisa tu conexión e inténtalo de nuevo.")
             )
         } catch (exception: Exception) {
-            LoginResult.Error(exception)
+            LoginResult.Error(Exception("No pudimos iniciar sesión. Inténtalo de nuevo."))
         }
     }
 }
@@ -59,7 +59,7 @@ class AuthRepository(
 private fun HttpException.serverMessage(): String? {
     return try {
         val raw = response()?.errorBody()?.string() ?: return null
-        JsonParser.parseString(raw).asJsonObject.get("error")?.asString
+        JsonParser.parseString(raw).asJsonObject.get("error")?.asString?.takeIf { it.isNotBlank() }
     } catch (e: Exception) {
         null
     }

@@ -186,7 +186,7 @@ private fun LoginForm(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onForgotPasswordClick() }
+                .clickable(enabled = !isLoading, onClick = onForgotPasswordClick)
         )
 
         Text(
@@ -196,7 +196,7 @@ private fun LoginForm(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onCreateProfileClick() }
+                .clickable(enabled = !isLoading, onClick = onCreateProfileClick)
         )
     }
 }

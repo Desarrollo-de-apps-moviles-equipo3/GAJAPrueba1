@@ -80,6 +80,7 @@ class RegisterProfileViewModelTest {
         val repository = repo()
         val viewModel = RegisterProfileViewModel(repository)
         fill(viewModel)
+        viewModel.onEmail("VALENTINA.DIAZ@escuelamilitar.cl")
 
         viewModel.submit()
         advanceUntilIdle()
@@ -88,7 +89,8 @@ class RegisterProfileViewModelTest {
         assertNotNull(sent)
         assertEquals("Valentina Díaz", sent?.nombre)
         assertEquals("Cadete", sent?.rol)
-        coVerify { repository.register("Valentina Díaz", "valentina.diaz@escuelamilitar.cl", "secreta123", "Cadete", "", "") }
+        assertEquals("valentina.diaz@escuelamilitar.cl", sent?.email)
+        coVerify { repository.register("Valentina Díaz", "VALENTINA.DIAZ@escuelamilitar.cl", "secreta123", "Cadete", "", "") }
         // La contraseña no se queda guardada en el estado.
         assertEquals("", viewModel.state.value.password)
     }

@@ -1,19 +1,15 @@
 package com.example.gaja_prueba1.model
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-
 object RecoverAccessValidator {
+    private const val MAX_EMAIL_LENGTH = 120
     private val emailRegex = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 
-    fun validate(identifier: String): String? {
-        val value = identifier.trim()
+    fun validate(email: String): String? {
+        val value = email.trim()
         return when {
-            value.isEmpty() -> "Ingresa tu usuario o correo institucional"
-            value.any { it.isWhitespace() } -> "No puede contener espacios"
-            value.contains("@") && !emailRegex.matches(value) -> "Correo no válido"
-            !value.contains("@") && value.length < 3 -> "Debe tener al menos 3 caracteres"
+            value.isEmpty() -> "Ingresa tu correo institucional"
+            value.length > MAX_EMAIL_LENGTH -> "Máximo $MAX_EMAIL_LENGTH caracteres"
+            !emailRegex.matches(value) -> "Ingresa un correo válido"
             else -> null
         }
     }
@@ -21,24 +17,9 @@ object RecoverAccessValidator {
 
 sealed class RecoverAccessResult {
     data object Success : RecoverAccessResult()
-    data object NoConnection : RecoverAccessResult()
+    data class Error(val message: String) : RecoverAccessResult()
 }
 
 interface AccessRecoveryRepository {
-    suspend fun requestRecovery(identifier: String): RecoverAccessResult
-}
-
-class FakeAccessRecoveryRepository(
-    private val delayMillis: Long = 1200
-) : AccessRecoveryRepository {
-
-    override suspend fun requestRecovery(identifier: String): RecoverAccessResult =
-        withContext(Dispatchers.IO) {
-            delay(delayMillis)
-            if (identifier.trim().equals("sinconexion", ignoreCase = true)) {
-                RecoverAccessResult.NoConnection
-            } else {
-                RecoverAccessResult.Success
-            }
-        }
+    suspend fun requestRecovery(email: String): RecoverAccessResult
 }

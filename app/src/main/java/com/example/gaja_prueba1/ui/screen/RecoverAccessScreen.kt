@@ -1,5 +1,6 @@
 package com.example.gaja_prueba1.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.gaja_prueba1.model.RecoverAccessValidator
 import com.example.gaja_prueba1.ui.components.GajaButton
 import com.example.gaja_prueba1.ui.theme.GAJAPrueba1Theme
 import com.example.gaja_prueba1.ui.theme.extendedColors
@@ -50,23 +52,32 @@ import androidx.compose.material.icons.filled.Error
 @Composable
 fun RecoverAccessScreen(
     onBack: () -> Unit,
-    onHaveCode: () -> Unit = {},
+    onHaveCode: (String) -> Unit = {},
     viewModel: RecoverAccessViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
+    val leave = {
+        viewModel.reset()
+        onBack()
+    }
+    BackHandler(onBack = leave)
+
     RecoverAccessContent(
         state = state,
-        onIdentifierChange = viewModel::onIdentifierChange,
+        onEmailChange = viewModel::onEmailChange,
         onSubmit = viewModel::onSubmit,
-        onBack = onBack,
-        onHaveCode = onHaveCode
+        onBack = leave,
+        onHaveCode = {
+            val email = state.email.trim()
+            onHaveCode(email.takeIf { RecoverAccessValidator.validate(it) == null }.orEmpty())
+        }
     )
 }
 
 @Composable
 fun RecoverAccessContent(
     state: RecoverAccessUiState,
-    onIdentifierChange: (String) -> Unit,
+    onEmailChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onBack: () -> Unit,
     onHaveCode: () -> Unit = {}
@@ -91,7 +102,7 @@ fun RecoverAccessContent(
         Spacer(Modifier.height(16.dp))
 
         Text(
-            text = "Recuperar acceso",
+            text = "Recupera tu acceso",
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold)
         )
@@ -107,11 +118,11 @@ fun RecoverAccessContent(
         if (state.sent) {
             SentMessage(onBack = onBack)
         } else {
-            RecoverForm(state, onIdentifierChange, onSubmit)
+            RecoverForm(state, onEmailChange, onSubmit)
         }
 
         Spacer(Modifier.height(12.dp))
-        TextButton(onClick = onHaveCode, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = onHaveCode, modifier = Modifier.fillMaxWidth(), enabled = !state.isLoading) {
             Text("Ya tengo mi código")
         }
     }
@@ -120,16 +131,17 @@ fun RecoverAccessContent(
 @Composable
 private fun RecoverForm(
     state: RecoverAccessUiState,
-    onIdentifierChange: (String) -> Unit,
+    onEmailChange: (String) -> Unit,
     onSubmit: () -> Unit
 ) {
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
 
     OutlinedTextField(
-        value = state.identifier,
-        onValueChange = onIdentifierChange,
+        value = state.email,
+        enabled = !state.isLoading,
+        onValueChange = onEmailChange,
         modifier = Modifier.fillMaxWidth(),
-        label = { Text("Usuario o correo institucional") },
+        label = { Text("Correo institucional") },
         leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
         trailingIcon = {
             if (state.fieldError != null) {
@@ -153,10 +165,10 @@ private fun RecoverForm(
         )
     )
 
-    if (state.connectionError) {
+    if (state.requestError != null) {
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "Sin conexión. Revisa tu internet e inténtalo de nuevo.",
+            text = state.requestError,
             color = MaterialTheme.colorScheme.onErrorContainer,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier
@@ -229,7 +241,7 @@ private fun RecoverAccessPreview() {
 private fun RecoverAccessErrorPreview() {
     GAJAPrueba1Theme {
         RecoverAccessContent(
-            RecoverAccessUiState(identifier = "ab", fieldError = "Debe tener al menos 3 caracteres"),
+            RecoverAccessUiState(email = "ab", fieldError = "Ingresa un correo válido"),
             {}, {}, {}
         )
     }
@@ -240,7 +252,7 @@ private fun RecoverAccessErrorPreview() {
 private fun RecoverAccessNoConnectionPreview() {
     GAJAPrueba1Theme {
         RecoverAccessContent(
-            RecoverAccessUiState(identifier = "sinconexion", connectionError = true),
+            RecoverAccessUiState(email = "persona@gaja.cl", requestError = "Sin conexión. Inténtalo de nuevo."),
             {}, {}, {}
         )
     }
@@ -250,6 +262,6 @@ private fun RecoverAccessNoConnectionPreview() {
 @Composable
 private fun RecoverAccessSentPreview() {
     GAJAPrueba1Theme {
-        RecoverAccessContent(RecoverAccessUiState(identifier = "galcala", sent = true), {}, {}, {})
+        RecoverAccessContent(RecoverAccessUiState(email = "persona@gaja.cl", sent = true), {}, {}, {})
     }
 }

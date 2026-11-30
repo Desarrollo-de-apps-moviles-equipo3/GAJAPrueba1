@@ -13,7 +13,6 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
@@ -30,13 +29,14 @@ class AuthRepositoryTest {
     private class FakeUsuariosApi : UsuariosApi {
         var error: Exception? = null
         var lastLogin: LoginRequestDto? = null
+        var role = "Cadete"
         var calls = 0
 
         override suspend fun login(body: LoginRequestDto): LoginResponseDto {
             calls++
             lastLogin = body
             error?.let { throw it }
-            return LoginResponseDto(7, body.email, "Cadete de Prueba", "Cadete", "APROBADO", "token-abc")
+            return LoginResponseDto(7, body.email, "Persona de prueba", role, "APROBADO", "token-abc")
         }
 
         override suspend fun registrar(body: RegistroRequestDto): UsuarioDto = TODO()
@@ -66,10 +66,10 @@ class AuthRepositoryTest {
 
     @Test
     fun el_rol_de_la_cuenta_se_recibe_del_servicio() = runBlocking {
-        val api = FakeUsuariosApi()
+        val api = FakeUsuariosApi().apply { role = "Administrador" }
         val result = AuthRepository(api).loginUser("profe_exe@duoc.cl", "12345")
 
-        assertEquals(LoginResult.Success("token-abc", "profe_exe@duoc.cl", "Cadete"), result)
+        assertEquals(LoginResult.Success("token-abc", "profe_exe@duoc.cl", "Administrador"), result)
         assertEquals(1, api.calls)
     }
 
@@ -95,6 +95,24 @@ class AuthRepositoryTest {
             "Tu perfil fue rechazado: Los datos no coinciden",
             (result as LoginResult.Error).exception.message
         )
+    }
+
+    @Test
+    fun muestra_los_mensajes_de_perfil_pendiente_desactivado_y_bloqueado() = runBlocking {
+        val responses = listOf(
+            403 to "Tu perfil está pendiente de aprobación",
+            403 to "Tu perfil está desactivado. Contacta al administrador",
+            429 to "Demasiados intentos fallidos. Intenta de nuevo en 15 minuto(s)"
+        )
+        val api = FakeUsuariosApi()
+        val repository = AuthRepository(api)
+
+        for ((code, message) in responses) {
+            api.error = httpError(code, """{"error":"$message"}""")
+            val result = repository.loginUser("persona@gaja.cl", "12345")
+
+            assertEquals(message, (result as LoginResult.Error).exception.message)
+        }
     }
 
     @Test

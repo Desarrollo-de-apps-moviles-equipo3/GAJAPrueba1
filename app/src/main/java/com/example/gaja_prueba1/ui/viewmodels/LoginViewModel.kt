@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gaja_prueba1.data.AppDatabase
+import com.example.gaja_prueba1.data.remote.AuthSession
 import com.example.gaja_prueba1.model.AuthRepository
 import com.example.gaja_prueba1.model.LoginResult
 import com.example.gaja_prueba1.model.SessionRepository
@@ -98,6 +99,7 @@ class LoginViewModel(
                             result.role
                         )
 
+                        AuthSession.save(result.token)
                         _loginMessage.value = "¡Bienvenido!"
                         _loggedUser.value = result.userId
                     }

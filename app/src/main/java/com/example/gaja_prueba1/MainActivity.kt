@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -23,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,8 +50,11 @@ import kotlinx.coroutines.launch
 import com.example.gaja_prueba1.ui.screen.RecoverAccessScreen
 import com.example.gaja_prueba1.ui.screen.RegisterProfileScreen
 import com.example.gaja_prueba1.ui.screen.AdminShell
+import com.example.gaja_prueba1.ui.viewmodels.RecoverAccessViewModel
 
 class MainActivity : ComponentActivity() {
+
+    private val recoveryViewModel: RecoverAccessViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,17 +99,9 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(true)
                 }
 
-                var showRecover by remember {
-                    mutableStateOf(false)
-                }
-
-                var showRegister by remember {
-                    mutableStateOf(false)
-                }
-
-                var showReset by remember {
-                    mutableStateOf(false)
-                }
+                var showRecover by rememberSaveable { mutableStateOf(false) }
+                var showRegister by rememberSaveable { mutableStateOf(false) }
+                var recoveryEmail by rememberSaveable { mutableStateOf<String?>(null) }
 
                 // Comprueba si hay una sesión guardada.
                 LaunchedEffect(Unit) {
@@ -180,12 +177,15 @@ class MainActivity : ComponentActivity() {
                                         .padding(innerPadding),
                                     color = MaterialTheme.colorScheme.background
                                 ) {
-                                    if (showReset) {
+                                    val emailForReset = recoveryEmail
+                                    if (emailForReset != null) {
                                         ResetPasswordScreen(
-                                            onBack = { showReset = false },
+                                            initialEmail = emailForReset,
+                                            onBack = { recoveryEmail = null },
                                             onDone = {
-                                                showReset = false
+                                                recoveryEmail = null
                                                 showRecover = false
+                                                recoveryViewModel.reset()
                                                 Toast.makeText(
                                                     applicationContext,
                                                     "Listo. Inicia sesión con tu contraseña nueva.",
@@ -196,7 +196,8 @@ class MainActivity : ComponentActivity() {
                                     } else if (showRecover) {
                                         RecoverAccessScreen(
                                             onBack = { showRecover = false },
-                                            onHaveCode = { showReset = true }
+                                            onHaveCode = { recoveryEmail = it },
+                                            viewModel = recoveryViewModel
                                         )
                                     } else if (showRegister) {
                                         RegisterProfileScreen(

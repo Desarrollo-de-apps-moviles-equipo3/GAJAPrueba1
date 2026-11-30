@@ -1,5 +1,6 @@
 package com.example.gaja_prueba1.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -42,13 +43,25 @@ import com.example.gaja_prueba1.ui.viewmodels.ResetPasswordViewModel
 fun ResetPasswordScreen(
     onBack: () -> Unit,
     onDone: () -> Unit,
+    initialEmail: String = "",
     viewModel: ResetPasswordViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(state.done) {
-        if (state.done) onDone()
+    LaunchedEffect(initialEmail) {
+        viewModel.prefillEmail(initialEmail)
     }
+    LaunchedEffect(state.done) {
+        if (state.done) {
+            viewModel.reset()
+            onDone()
+        }
+    }
+    val leave = {
+        viewModel.reset()
+        onBack()
+    }
+    BackHandler(onBack = leave)
 
     ResetPasswordContent(
         state = state,
@@ -57,7 +70,7 @@ fun ResetPasswordScreen(
         onPasswordChange = viewModel::onPasswordChange,
         onConfirmChange = viewModel::onConfirmChange,
         onSubmit = viewModel::onSubmit,
-        onBack = onBack
+        onBack = leave
     )
 }
 
@@ -113,6 +126,7 @@ fun ResetPasswordContent(
 
         OutlinedTextField(
             value = state.email,
+            enabled = !state.isLoading,
             onValueChange = onEmailChange,
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Correo") },
@@ -124,6 +138,7 @@ fun ResetPasswordContent(
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = state.code,
+            enabled = !state.isLoading,
             onValueChange = onCodeChange,
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Código") },
@@ -135,6 +150,7 @@ fun ResetPasswordContent(
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = state.password,
+            enabled = !state.isLoading,
             onValueChange = onPasswordChange,
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Contraseña nueva") },
@@ -147,6 +163,7 @@ fun ResetPasswordContent(
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = state.confirm,
+            enabled = !state.isLoading,
             onValueChange = onConfirmChange,
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Repite la contraseña") },

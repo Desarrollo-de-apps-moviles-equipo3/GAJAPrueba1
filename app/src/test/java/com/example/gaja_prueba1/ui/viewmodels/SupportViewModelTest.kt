@@ -4,6 +4,7 @@ import com.example.gaja_prueba1.model.SupportException
 import com.example.gaja_prueba1.model.SupportRepository
 import com.example.gaja_prueba1.model.SupportRequest
 import com.example.gaja_prueba1.model.TicketStatus
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -57,6 +58,38 @@ class SupportViewModelTest {
         assertFalse(state.isLoading)
         assertEquals(1, state.requests.size)
         assertEquals("cadete@gaja.cl", repo.lastEmail)
+    }
+
+    @Test
+    fun seguimientoDistingueLaEsperaYElFalloDeUnHistorialVacio() {
+        var pendingHistory = CompletableDeferred<List<SupportRequest>>()
+        val repo = object : SupportRepository by FakeSupportRepository() {
+            override suspend fun previous(email: String) = pendingHistory.await()
+        }
+        val vm = SupportViewModel(repo)
+        val email = "cadete@gaja.cl"
+
+        vm.load(email)
+
+        assertFalse(vm.uiState.value.isLoading)
+        assertTrue(vm.uiState.value.isLoadingPrevious)
+        assertFalse(vm.uiState.value.previousError)
+
+        pendingHistory.completeExceptionally(SupportException("Sin conexión"))
+
+        assertFalse(vm.uiState.value.isLoadingPrevious)
+        assertTrue(vm.uiState.value.previousError)
+
+        pendingHistory = CompletableDeferred()
+        vm.load(email)
+        assertTrue(vm.uiState.value.isLoadingPrevious)
+        assertFalse(vm.uiState.value.previousError)
+
+        pendingHistory.complete(emptyList())
+
+        assertFalse(vm.uiState.value.isLoadingPrevious)
+        assertFalse(vm.uiState.value.previousError)
+        assertTrue(vm.uiState.value.previousRequests.isEmpty())
     }
 
     @Test

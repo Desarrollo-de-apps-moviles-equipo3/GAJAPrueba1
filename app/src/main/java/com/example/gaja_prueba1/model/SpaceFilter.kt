@@ -8,12 +8,13 @@ fun normalizeText(text: String): String =
         .lowercase()
         .trim()
 
-fun filterSpaces(spaces: List<Space>, query: String): List<Space> {
-    val q = normalizeText(query)
-    if (q.isEmpty()) return spaces
+fun filterSpaces(spaces: List<Space>, query: String, category: String? = null): List<Space> {
+    val text = normalizeText(query)
+    val type = category?.let(::normalizeText)
     return spaces.filter { space ->
-        normalizeText(space.name).contains(q) ||
-                normalizeText(space.category).contains(q) ||
-                space.tags.any { normalizeText(it).contains(q) }
+        val spaceType = normalizeText(space.category)
+        (type == null || spaceType == type) &&
+            (text.isEmpty() || normalizeText(space.name).contains(text) ||
+                spaceType.contains(text) || space.tags.any { normalizeText(it).contains(text) })
     }
 }

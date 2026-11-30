@@ -155,6 +155,8 @@ fun HomeScreen(
         onViewReservations = onViewReservations,
         onBrowseCourts = onBrowseCourts,
         onQueryChange = viewModel::onQueryChange,
+        onCategorySelected = viewModel::onCategorySelected,
+        onCategoriesRetry = viewModel::loadCategories,
         onRetry = viewModel::loadSpaces,
         onReserveClick = onReserveClick,
         onNearbyClick = {
@@ -192,7 +194,9 @@ fun HomeContent(
     reservations: List<ReservationResponse> = emptyList(),
     alerts: List<AlertResponse> = emptyList(),
     onViewReservations: () -> Unit = {},
-    onBrowseCourts: () -> Unit = {}
+    onBrowseCourts: () -> Unit = {},
+    onCategorySelected: (String?) -> Unit = {},
+    onCategoriesRetry: () -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
 
@@ -317,6 +321,29 @@ fun HomeContent(
             )
         )
 
+        if (state.categories.isNotEmpty()) {
+            val names = state.categories.map { it.name }
+            val selected = state.selectedCategory?.let(names::indexOf)?.plus(1) ?: 0
+            SearchFilterRow("Categorías", listOf("Todas") + names, selected) {
+                onCategorySelected(names.getOrNull(it - 1))
+            }
+        }
+        if (state.categoriesLoading && !state.isLoading && state.categories.isEmpty()) {
+            Text(
+                "Cargando categorías…",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+            )
+        }
+        if (state.categoriesError) {
+            TextButton(onClick = onCategoriesRetry, modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text("Reintentar cargar categorías")
+            }
+        }
+        TextButton(onClick = onBrowseCourts, modifier = Modifier.padding(horizontal = 16.dp)) {
+            Text("Buscar espacio")
+        }
+
         Spacer(Modifier.height(12.dp))
 
         NearbyControls(
@@ -380,8 +407,11 @@ fun HomeContent(
 
             state.visibleSpaces.isEmpty() -> {
                 MessageBlock(
-                    text = if (state.query.isBlank()) "Aún no hay espacios registrados."
-                    else "No encontramos espacios para “${state.query.trim()}”."
+                    text = if (state.query.isBlank() && state.selectedCategory == null) {
+                        "Aún no hay espacios registrados."
+                    } else {
+                        "No encontramos espacios para esta búsqueda."
+                    }
                 )
             }
 

@@ -37,6 +37,15 @@ class FilterSpacesTest {
     }
 
     @Test
+    fun combina_la_busqueda_con_la_categoria_exacta() {
+        val sameName = Space("tenis-techado", "Sala de tenis", "Salas", "", 8, true, "#17324A")
+        val catalog = spaces + sameName
+        assertEquals(listOf("tenis-c"), filterSpaces(catalog, "TENIS", "deportes").map { it.id })
+        assertEquals(listOf("tenis-techado"), filterSpaces(catalog, "TENIS", "salas").map { it.id })
+        assertEquals(emptyList<Space>(), filterSpaces(catalog, "", "deporte"))
+    }
+
+    @Test
     fun sin_coincidencias_devuelve_lista_vacia() {
         assertEquals(0, filterSpaces(spaces, "piscina").size)
     }

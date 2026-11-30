@@ -1,5 +1,6 @@
 package com.example.gaja_prueba1.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.gaja_prueba1.model.Space
+import com.example.gaja_prueba1.model.SpaceAvailability
 import com.example.gaja_prueba1.ui.theme.EspaciosPalette
 import com.example.gaja_prueba1.ui.viewmodels.ReservationViewModel
 import com.example.gaja_prueba1.validation.ReservationValidator
@@ -39,13 +41,23 @@ fun ReservationFormScreen(
     onBack: () -> Unit,
     onDone: () -> Unit,
     onViewReservations: () -> Unit,
-    viewModel: ReservationViewModel = viewModel()
+    viewModel: ReservationViewModel = viewModel(),
+    initialDate: String? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     var detailsStep by rememberSaveable { mutableStateOf(false) }
+    if (initialDate != null) {
+        BackHandler {
+            if (detailsStep && !state.saved) detailsStep = false else onBack()
+        }
+    }
 
-    LaunchedEffect(space.id, userEmail) {
+    LaunchedEffect(space.id, userEmail, initialDate) {
         viewModel.start(space, userEmail)
+        initialDate?.let { date ->
+            val millis = SpaceAvailability.parseIso(date)
+            if (viewModel.uiState.value.dateMillis != millis) viewModel.onDateSelected(millis)
+        }
     }
 
     if (state.saved) {

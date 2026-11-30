@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gaja_prueba1.data.remote.AlertResponse
 import com.example.gaja_prueba1.data.remote.ReservationResponse
+import com.example.gaja_prueba1.model.Category
+import com.example.gaja_prueba1.model.RemoteCategoriesRepository
 import com.example.gaja_prueba1.model.RemoteAlertasRepository
 import com.example.gaja_prueba1.model.RemoteReservationsRepository
 import com.example.gaja_prueba1.model.RemoteSpacesRepository
@@ -19,6 +21,7 @@ import com.example.gaja_prueba1.model.sortByDistance
 import com.example.gaja_prueba1.util.LocationResult
 import com.example.gaja_prueba1.util.NearbyLocationProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +50,10 @@ data class HomeUiState(
     val errorMessage: String? = null,
     val allSpaces: List<Space> = emptyList(),
     val query: String = "",
+    val categories: List<Category> = emptyList(),
+    val selectedCategory: String? = null,
+    val categoriesLoading: Boolean = true,
+    val categoriesError: Boolean = false,
     val upcomingReservations: Int = 0,
     val pastReservations: Int = 0,
     val reservations: List<ReservationResponse> = emptyList(),
@@ -58,7 +65,7 @@ data class HomeUiState(
 ) {
     val visibleSpaces: List<Space>
         get() {
-            val filtered = filterSpaces(allSpaces, query)
+            val filtered = filterSpaces(allSpaces, query, selectedCategory)
             val loc = userLocation ?: return filtered
             return sortByDistance(filtered, loc.latitude, loc.longitude)
         }
@@ -71,12 +78,15 @@ data class HomeUiState(
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
     // N3: los espacios vienen del microservicio. N2: el clima, de la API externa Open-Meteo.
     private val repository: SpacesRepository = RemoteSpacesRepository()
+    private val categoriesRepository = RemoteCategoriesRepository()
     private val weatherRepository: WeatherRepository = RemoteWeatherRepository()
     private val reservationsRepository = RemoteReservationsRepository()
     private val alertsRepository = RemoteAlertasRepository()
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    private var categoryLoad: Job? = null
 
     init {
         loadSpaces()
@@ -121,6 +131,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadSpaces() {
+        loadCategories()
         viewModelScope.launch {
             _uiState.update {
                 it.copy(isLoading = true, errorMessage = null)
@@ -157,6 +168,33 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             loadWeather(spaces)
         }
     }
+    fun loadCategories() {
+        categoryLoad?.cancel()
+        _uiState.update { it.copy(categoriesLoading = true, categoriesError = false) }
+        categoryLoad = viewModelScope.launch {
+            try {
+                val categories = categoriesRepository.getAll()
+                _uiState.update { state ->
+                    state.copy(
+                        categories = categories,
+                        categoriesLoading = false,
+                        selectedCategory = state.selectedCategory?.takeIf { name ->
+                            categories.any { it.name == name }
+                        }
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update { it.copy(categoriesLoading = false, categoriesError = true) }
+            }
+        }
+    }
+
+    fun onCategorySelected(category: String?) {
+        _uiState.update { it.copy(selectedCategory = category) }
+    }
+
     fun refreshSpaces() {
         if (!_uiState.value.isLoading) loadSpaces()
     }

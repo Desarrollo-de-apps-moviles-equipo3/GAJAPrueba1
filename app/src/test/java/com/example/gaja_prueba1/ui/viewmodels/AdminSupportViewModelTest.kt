@@ -1,15 +1,43 @@
 package com.example.gaja_prueba1.ui.viewmodels
 
+import com.example.gaja_prueba1.model.AdminSupportRepository
+import com.example.gaja_prueba1.model.SupportRequest
+import com.example.gaja_prueba1.model.TicketStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class AdminSupportViewModelTest {
 
-    private fun vm() = AdminSupportViewModel()
+    @get:Rule
+    val mainRule = MainDispatcherRule()
+
+    private class FakeAdminSupportRepository : AdminSupportRepository {
+        private val items = mutableListOf(
+            SupportRequest(1, "Acceso", "Mi cuenta", "Necesito ayuda", TicketStatus.NUEVA, "2026-11-24"),
+            SupportRequest(2, "Horario", "Reservas", "Cambiar horario", TicketStatus.RESUELTA, "2026-11-23")
+        )
+
+        override suspend fun all(): List<SupportRequest> = items.toList()
+
+        override suspend fun reply(id: Long, response: String): SupportRequest {
+            val index = items.indexOfFirst { it.id == id }
+            return items[index].copy(status = TicketStatus.EN_REVISION, response = response)
+                .also { items[index] = it }
+        }
+
+        override suspend fun resolve(id: Long): SupportRequest {
+            val index = items.indexOfFirst { it.id == id }
+            check(!items[index].response.isNullOrBlank())
+            return items[index].copy(status = TicketStatus.RESUELTA).also { items[index] = it }
+        }
+    }
+
+    private fun vm() = AdminSupportViewModel(FakeAdminSupportRepository()).apply { load() }
 
     private fun ticket(code: String, status: TicketStatus) = SupportTicket(
         code = code, title = "Titulo", author = "Autor", whenText = "Hoy",
@@ -117,6 +145,10 @@ class AdminSupportViewModelTest {
         val vm = vm()
         val code = vm.uiState.value.visible.first().code
         vm.onOpen(code)
+        vm.onResolve()
+        assertEquals(TicketStatus.NUEVA, vm.uiState.value.selected?.status)
+        vm.onReplyChange("Ya quedó solucionado")
+        vm.onSendReply()
         vm.onResolve()
 
         val state = vm.uiState.value

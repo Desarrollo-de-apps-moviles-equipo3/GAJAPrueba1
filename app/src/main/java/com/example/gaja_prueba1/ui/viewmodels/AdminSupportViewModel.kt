@@ -1,16 +1,19 @@
 package com.example.gaja_prueba1.ui.viewmodels
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.gaja_prueba1.model.AdminSupportRepository
+import com.example.gaja_prueba1.model.RemoteSupportRepository
+import com.example.gaja_prueba1.model.SupportException
+import com.example.gaja_prueba1.model.SupportRequest
+import com.example.gaja_prueba1.model.TicketStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-
-enum class TicketStatus(val label: String, val plural: String) {
-    NUEVA("Nueva", "Nuevas"),
-    EN_REVISION("En revisión", "En revisión"),
-    RESUELTA("Resuelta", "Resueltas")
-}
+import kotlinx.coroutines.launch
 
 data class SupportTicket(
     val code: String,
@@ -19,7 +22,9 @@ data class SupportTicket(
     val whenText: String,
     val message: String,
     val status: TicketStatus,
-    val lastReply: String? = null
+    val lastReply: String? = null,
+    val id: Long = 0,
+    val reservationId: Long? = null
 ) {
     val summary: String
         get() = when (status) {
@@ -42,7 +47,10 @@ object ContactValidator {
 
 data class AdminSupportUiState(
     val filter: TicketStatus = TicketStatus.NUEVA,
-    val tickets: List<SupportTicket> = sampleTickets(),
+    val tickets: List<SupportTicket> = emptyList(),
+    val isLoading: Boolean = true,
+    val loadError: String? = null,
+    val isSaving: Boolean = false,
     val selectedCode: String? = null,
     val reply: String = "",
     val contact: ContactInfo = ContactInfo(
@@ -57,33 +65,52 @@ data class AdminSupportUiState(
     val selected: SupportTicket? get() = tickets.firstOrNull { it.code == selectedCode }
 }
 
-private fun sampleTickets() = listOf(
-    SupportTicket(
-        "SOP-004", "No puedo iniciar sesión", "Camila Rojas · Oficial", "Hoy 09:05",
-        "No puedo ingresar con mi usuario institucional.", TicketStatus.NUEVA
-    ),
-    SupportTicket(
-        "SOP-003", "Cambio de horario RSV-2026-002", "Gabriel Alcalá · Cadete", "Hoy 08:12",
-        "¿Se puede mover la reserva del domingo al sábado?", TicketStatus.EN_REVISION
-    ),
-    SupportTicket(
-        "SOP-002", "No recibo notificaciones push", "Gabriel Alcalá · Cadete", "Hace 3 días",
-        "No me llegan las notificaciones.", TicketStatus.RESUELTA
-    )
+private fun SupportRequest.toTicket() = SupportTicket(
+    code = code,
+    title = subject,
+    author = email,
+    whenText = date,
+    message = description,
+    status = status,
+    lastReply = response,
+    id = id,
+    reservationId = reservationId
 )
 
-/** Soporte del administrador. Por ahora trabaja con datos locales (no hay servicio de soporte aún). */
-class AdminSupportViewModel : ViewModel() {
+class AdminSupportViewModel(
+    private val repository: AdminSupportRepository = RemoteSupportRepository()
+) : ViewModel() {
+
+    private var loadJob: Job? = null
 
     private val _uiState = MutableStateFlow(AdminSupportUiState())
     val uiState: StateFlow<AdminSupportUiState> = _uiState.asStateFlow()
+
+    fun load() {
+        if (_uiState.value.isSaving) return
+        loadJob?.cancel()
+        _uiState.update { it.copy(isLoading = true, loadError = null) }
+        loadJob = viewModelScope.launch {
+            try {
+                val tickets = repository.all().map { it.toTicket() }
+                _uiState.update { it.copy(tickets = tickets, isLoading = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isLoading = false, loadError = (e as? SupportException)?.message
+                        ?: "No pudimos cargar las solicitudes.")
+                }
+            }
+        }
+    }
 
     fun onFilter(status: TicketStatus) = _uiState.update { it.copy(filter = status) }
 
     fun onOpen(code: String) = _uiState.update { it.copy(selectedCode = code, reply = "") }
 
     fun onBack() = _uiState.update {
-        it.copy(selectedCode = null, editingContact = false, contactError = null)
+        if (it.isSaving) it else it.copy(selectedCode = null, editingContact = false, contactError = null)
     }
 
     fun onMessageShown() = _uiState.update { it.copy(message = null) }
@@ -93,31 +120,44 @@ class AdminSupportViewModel : ViewModel() {
 
     fun onSendReply() {
         val s = _uiState.value
-        val code = s.selectedCode ?: return
+        val ticket = s.selected ?: return
         val text = s.reply.trim()
-        if (text.isEmpty()) return
-        _uiState.update { st ->
-            st.copy(
-                tickets = st.tickets.map {
-                    if (it.code == code) it.copy(status = TicketStatus.EN_REVISION, lastReply = text) else it
-                },
-                reply = "",
-                message = "Respuesta enviada"
-            )
-        }
+        if (text.isEmpty() || ticket.status == TicketStatus.RESUELTA) return
+        saveTicket { repository.reply(ticket.id, text) }
     }
 
     fun onResolve() {
-        val code = _uiState.value.selectedCode ?: return
-        _uiState.update { st ->
-            st.copy(
-                tickets = st.tickets.map {
-                    if (it.code == code) it.copy(status = TicketStatus.RESUELTA) else it
-                },
-                selectedCode = null,
-                filter = TicketStatus.RESUELTA,
-                message = "Solicitud marcada como resuelta"
-            )
+        val ticket = _uiState.value.selected ?: return
+        if (ticket.lastReply.isNullOrBlank() || ticket.status == TicketStatus.RESUELTA) return
+        saveTicket { repository.resolve(ticket.id) }
+    }
+
+    private fun saveTicket(action: suspend () -> SupportRequest) {
+        if (_uiState.value.isSaving) return
+        loadJob?.cancel()
+        _uiState.update { it.copy(isSaving = true, isLoading = false, message = null) }
+        viewModelScope.launch {
+            try {
+                val updated = action().toTicket()
+                val resolved = updated.status == TicketStatus.RESUELTA
+                _uiState.update {
+                    it.copy(
+                        tickets = it.tickets.map { ticket -> if (ticket.id == updated.id) updated else ticket },
+                        selectedCode = if (resolved) null else it.selectedCode,
+                        filter = if (resolved) TicketStatus.RESUELTA else it.filter,
+                        reply = "",
+                        isSaving = false,
+                        message = if (resolved) "Solicitud marcada como resuelta" else "Respuesta enviada"
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSaving = false, message = (e as? SupportException)?.message
+                        ?: "No pudimos actualizar la solicitud.")
+                }
+            }
         }
     }
 

@@ -27,10 +27,11 @@ fun ProfileFlow(
     onMyReservations: () -> Unit,
     onLogout: () -> Unit,
     profileViewModel: MyProfileViewModel = viewModel(key = "perfil:$email"),
-    supportViewModel: SupportViewModel = viewModel(),
+    supportViewModel: SupportViewModel = viewModel(key = "soporte:$email"),
     role: String = ""
 ) {
     var destination by rememberSaveable { mutableStateOf(ProfileDestination.Main) }
+    var trackingCode by rememberSaveable(email) { mutableStateOf<String?>(null) }
 
     val backToMenu = {
         profileViewModel.onDiscardPersonal()
@@ -38,10 +39,19 @@ fun ProfileFlow(
         profileViewModel.onDiscardNotifications()
         destination = ProfileDestination.Main
     }
-    val backToHelp = { destination = ProfileDestination.Help }
+    val backToHelp = {
+        trackingCode = null
+        destination = ProfileDestination.Help
+    }
+    val backFromTracking = {
+        if (trackingCode != null) trackingCode = null else backToHelp()
+    }
     BackHandler(enabled = destination != ProfileDestination.Main) {
         when (destination) {
-            ProfileDestination.NewRequest, ProfileDestination.Tracking -> backToHelp()
+            ProfileDestination.NewRequest -> {
+                if (!supportViewModel.uiState.value.form.isSaving) backToHelp()
+            }
+            ProfileDestination.Tracking -> backFromTracking()
             else -> backToMenu()
         }
     }
@@ -62,6 +72,7 @@ fun ProfileFlow(
             ProfileDestination.Notifications -> profileViewModel.load(email)
 
             ProfileDestination.Tracking -> supportViewModel.load(email)
+            ProfileDestination.NewRequest -> supportViewModel.loadReservations(email)
             else -> Unit
         }
     }
@@ -71,8 +82,10 @@ fun ProfileFlow(
     val supportState by supportViewModel.uiState.collectAsState()
 
     // Al enviarse una solicitud, abrimos el seguimiento.
-    LaunchedEffect(supportState.sent) {
-        if (supportState.sent && destination == ProfileDestination.NewRequest) {
+    LaunchedEffect(supportState.sentCode) {
+        val code = supportState.sentCode
+        if (code != null && destination == ProfileDestination.NewRequest) {
+            trackingCode = code
             destination = ProfileDestination.Tracking
             supportViewModel.onSentHandled()
         }
@@ -153,18 +166,35 @@ fun ProfileFlow(
             )
         )
 
-        ProfileDestination.Tracking -> RequestTrackingScreen(
-            state = supportState,
-            onBack = backToHelp,
-            onRetry = { supportViewModel.load(email) },
-            onMessageShown = supportViewModel::onMessageShown
-        )
+        ProfileDestination.Tracking -> {
+            val request = (supportState.requests + supportState.previousRequests).firstOrNull { it.code == trackingCode }
+            if (request == null) {
+                RequestTrackingScreen(
+                    state = supportState,
+                    onBack = backToHelp,
+                    onRetry = { supportViewModel.load(email) },
+                    onOpen = { trackingCode = it },
+                    onMessageShown = supportViewModel::onMessageShown
+                )
+            } else {
+                RequestTrackingDetail(
+                    request = request,
+                    state = supportState,
+                    onBack = backFromTracking,
+                    onRefresh = { supportViewModel.load(email) },
+                    onMessageShown = supportViewModel::onMessageShown
+                )
+            }
+        }
 
         ProfileDestination.NewRequest -> NewRequestScreen(
             state = supportState,
             actions = NewRequestActions(
-                onBack = backToHelp,
+                onBack = { if (!supportState.form.isSaving) backToHelp() },
                 onMessageShown = supportViewModel::onMessageShown,
+                onSubjectChange = supportViewModel::onSubjectChange,
+                onReservationChange = supportViewModel::onReservationChange,
+                onRetryReservations = { supportViewModel.loadReservations(email) },
                 onCategoryChange = supportViewModel::onCategoryChange,
                 onDescriptionChange = supportViewModel::onDescriptionChange,
                 onSend = { supportViewModel.onSend(email) }

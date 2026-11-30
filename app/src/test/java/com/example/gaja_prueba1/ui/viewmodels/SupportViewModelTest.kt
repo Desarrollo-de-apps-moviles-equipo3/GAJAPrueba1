@@ -3,6 +3,7 @@ package com.example.gaja_prueba1.ui.viewmodels
 import com.example.gaja_prueba1.model.SupportException
 import com.example.gaja_prueba1.model.SupportRepository
 import com.example.gaja_prueba1.model.SupportRequest
+import com.example.gaja_prueba1.model.TicketStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -15,22 +16,29 @@ class FakeSupportRepository(
     var createError: String? = null
 ) : SupportRepository {
     val items = mutableListOf(
-        SupportRequest(1, "Reservas", "No puedo reservar", resolved = true, date = "2026-11-20")
+        SupportRequest(1, "Cambiar horario", "Reservas", "No puedo reservar", TicketStatus.RESUELTA, "2026-11-20")
     )
     var createCalls = 0
     var lastEmail: String? = null
 
-    override suspend fun create(email: String, category: String, description: String): SupportRequest {
+    override suspend fun create(
+        subject: String, category: String, description: String, reservationId: Long?
+    ): SupportRequest {
         createCalls++
         createError?.let { throw SupportException(it) }
-        return SupportRequest(items.size + 1L, category, description, resolved = false, date = "2026-11-24")
+        return SupportRequest(items.size + 1L, subject, category, description, TicketStatus.NUEVA, "2026-11-24",
+            reservationId = reservationId)
             .also { items.add(it) }
     }
 
-    override suspend fun mine(email: String): List<SupportRequest> {
+    override suspend fun mine(): List<SupportRequest> {
         if (failing) throw RuntimeException("sin conexión")
-        lastEmail = email
         return items.toList()
+    }
+
+    override suspend fun previous(email: String): List<SupportRequest> {
+        lastEmail = email
+        return emptyList()
     }
 }
 
@@ -79,6 +87,7 @@ class SupportViewModelTest {
         vm.onNewRequest()
         vm.onSend("cadete@gaja.cl")
 
+        assertNotNull(vm.uiState.value.form.subjectError)
         assertNotNull(vm.uiState.value.form.categoryError)
         assertNotNull(vm.uiState.value.form.descriptionError)
         assertEquals(0, repo.createCalls)
@@ -90,12 +99,14 @@ class SupportViewModelTest {
         val vm = SupportViewModel(repo)
         vm.load("cadete@gaja.cl")
         vm.onNewRequest()
+        vm.onSubjectChange("Solicitud de ayuda")
         vm.onCategoryChange("Mi cuenta")
         vm.onDescriptionChange("No puedo cambiar mi teléfono")
         vm.onSend("cadete@gaja.cl")
 
         val state = vm.uiState.value
         assertTrue(state.sent)
+        assertEquals("SOP-002", state.sentCode)
         assertEquals("Solicitud enviada", state.message)
         assertEquals(2, state.requests.size)
         assertEquals("", state.form.description)
@@ -107,6 +118,7 @@ class SupportViewModelTest {
         val repo = FakeSupportRepository(failing = true)
         val vm = SupportViewModel(repo)
         vm.onNewRequest()
+        vm.onSubjectChange("Solicitud de ayuda")
         vm.onCategoryChange("Otro")
         vm.onDescriptionChange("Necesito ayuda con mi cuenta")
 
@@ -133,6 +145,7 @@ class SupportViewModelTest {
         val repo = FakeSupportRepository(createError = "Describe el problema")
         val vm = SupportViewModel(repo)
         vm.onNewRequest()
+        vm.onSubjectChange("Solicitud de ayuda")
         vm.onCategoryChange("Otro")
         vm.onDescriptionChange("Hola")
         vm.onSend("cadete@gaja.cl")
@@ -148,6 +161,7 @@ class SupportViewModelTest {
     fun sentHandledApagaLaSenal() {
         val vm = SupportViewModel(FakeSupportRepository())
         vm.onNewRequest()
+        vm.onSubjectChange("Solicitud de ayuda")
         vm.onCategoryChange("Otro")
         vm.onDescriptionChange("Hola")
         vm.onSend("cadete@gaja.cl")

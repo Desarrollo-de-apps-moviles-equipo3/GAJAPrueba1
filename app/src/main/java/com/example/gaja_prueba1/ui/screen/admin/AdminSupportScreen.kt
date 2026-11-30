@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.gaja_prueba1.model.TicketStatus
 import com.example.gaja_prueba1.ui.components.GajaButton
 import com.example.gaja_prueba1.ui.components.GajaCard
 import com.example.gaja_prueba1.ui.components.GajaChipTone
@@ -26,7 +27,7 @@ import com.example.gaja_prueba1.ui.components.GajaFilterChip
 import com.example.gaja_prueba1.ui.components.GajaStatusChip
 import com.example.gaja_prueba1.ui.viewmodels.*
 
-/** Soporte del admin: lista, detalle de la solicitud y edición del contacto visible (A5). */
+/** Bandeja de soporte, detalle de solicitud y edición del contacto visible. */
 @Composable
 fun AdminSupportScreen(
     modifier: Modifier = Modifier,
@@ -34,6 +35,8 @@ fun AdminSupportScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) { viewModel.load() }
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -79,6 +82,15 @@ private fun TicketList(state: AdminSupportUiState, vm: AdminSupportViewModel) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenHeader("Soporte")
 
+        when {
+            state.isLoading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            state.loadError != null -> {
+                Text(state.loadError, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = vm::load) { Text("Reintentar") }
+            }
+            else -> TextButton(onClick = vm::load) { Text("Actualizar") }
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TicketStatus.entries.forEach { status ->
                 val count = state.tickets.count { it.status == status }
@@ -91,7 +103,7 @@ private fun TicketList(state: AdminSupportUiState, vm: AdminSupportViewModel) {
         }
 
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (state.visible.isEmpty()) {
+            if (!state.isLoading && state.loadError == null && state.visible.isEmpty()) {
                 item {
                     Text(
                         "No hay solicitudes en esta categoría.",
@@ -163,6 +175,8 @@ private fun TicketDetail(ticket: SupportTicket, state: AdminSupportUiState, vm: 
             )
         }
 
+        ticket.reservationId?.let { Text("Referencia de reserva #$it", style = MaterialTheme.typography.bodySmall) }
+
         GajaCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -192,6 +206,7 @@ private fun TicketDetail(ticket: SupportTicket, state: AdminSupportUiState, vm: 
             OutlinedTextField(
                 value = state.reply,
                 onValueChange = vm::onReplyChange,
+                enabled = !state.isSaving,
                 placeholder = { Text("Escribe tu respuesta…") },
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth()
@@ -204,17 +219,19 @@ private fun TicketDetail(ticket: SupportTicket, state: AdminSupportUiState, vm: 
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 quickReplies.forEach { quick ->
-                    GajaFilterChip(text = quick, selected = false, onClick = { vm.onReplyChange(quick) })
+                    GajaFilterChip(text = quick, selected = false, onClick = { if (!state.isSaving) vm.onReplyChange(quick) })
                 }
             }
 
             GajaButton(
                 text = "Enviar respuesta",
                 onClick = vm::onSendReply,
-                enabled = state.reply.isNotBlank()
+                enabled = state.reply.isNotBlank() && !state.isSaving,
+                loading = state.isSaving
             )
             OutlinedButton(
                 onClick = vm::onResolve,
+                enabled = !state.isSaving && !ticket.lastReply.isNullOrBlank(),
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) { Text("Marcar como resuelta") }
         }

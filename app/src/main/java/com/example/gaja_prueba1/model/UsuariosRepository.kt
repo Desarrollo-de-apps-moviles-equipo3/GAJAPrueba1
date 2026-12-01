@@ -13,6 +13,7 @@ import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
+import com.example.gaja_prueba1.data.remote.DesactivarDto
 
 /** Estado de un perfil. [label] es lo que se muestra en pantalla. */
 enum class EstadoPerfil(val label: String) {
@@ -80,7 +81,7 @@ interface UsuariosRepository {
     suspend fun changePassword(id: Long, actual: String, nueva: String)
     suspend fun approve(id: Long): Usuario
     suspend fun reject(id: Long, motivo: String): Usuario
-    suspend fun deactivate(id: Long): Usuario
+    suspend fun deactivate(id: Long, motivo: String): Usuario
     suspend fun activate(id: Long): Usuario
     suspend fun sessions(id: Long): List<Sesion>
 }
@@ -179,7 +180,8 @@ class RemoteUsuariosRepository(
     override suspend fun reject(id: Long, motivo: String): Usuario =
         call { api.rechazar(id, RechazoDto(motivo.trim())).toUsuario() }
 
-    override suspend fun deactivate(id: Long): Usuario = call { api.desactivar(id).toUsuario() }
+    override suspend fun deactivate(id: Long, motivo: String): Usuario =
+        call { api.desactivar(id, DesactivarDto(motivo.trim())).toUsuario() }
 
     override suspend fun activate(id: Long): Usuario = call { api.activar(id).toUsuario() }
 

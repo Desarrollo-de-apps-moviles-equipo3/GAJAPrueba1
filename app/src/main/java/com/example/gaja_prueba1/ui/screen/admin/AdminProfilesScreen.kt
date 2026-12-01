@@ -63,6 +63,7 @@ class AdminProfilesActions(
     val onDeactivateRequested: (Usuario) -> Unit,
     val onDeactivateCancelled: () -> Unit,
     val onDeactivateConfirmed: () -> Unit,
+    val onDeactivateReasonChange: (String) -> Unit,
     val onNewUser: () -> Unit,
     val onFormClose: () -> Unit,
     val onNameChange: (String) -> Unit,
@@ -95,6 +96,7 @@ fun AdminProfilesScreen(
         onRejectConfirmed = viewModel::onRejectConfirmed,
         onDeactivateRequested = viewModel::onDeactivateRequested,
         onDeactivateCancelled = viewModel::onDeactivateCancelled,
+        onDeactivateReasonChange = viewModel::onDeactivateReasonChange,
         onDeactivateConfirmed = viewModel::onDeactivateConfirmed,
         onNewUser = viewModel::onNewUser,
         onFormClose = viewModel::onFormClose,
@@ -174,7 +176,16 @@ fun AdminProfilesContent(
             onDismissRequest = actions.onDeactivateCancelled,
             title = { Text("¿Desactivar a ${user.nombre}?") },
             text = {
-                Text("No podrá iniciar sesión hasta que lo actives de nuevo. Sus reservas y datos se conservan.")
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("No podrá iniciar sesión hasta que lo actives de nuevo. Sus reservas y datos se conservan.")
+                    GajaTextField(
+                        value = state.deactivateReason,
+                        onValueChange = actions.onDeactivateReasonChange,
+                        label = "Motivo de la desactivación",
+                        errorText = state.deactivateError,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = actions.onDeactivateConfirmed) {

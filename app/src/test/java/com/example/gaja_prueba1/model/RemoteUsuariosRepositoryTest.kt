@@ -83,7 +83,7 @@ class RemoteUsuariosRepositoryTest {
         val repo = RemoteUsuariosRepository(InMemoryUsuariosApi())
 
         assertEquals(EstadoPerfil.Aprobado, repo.approve(2).estado)
-        assertEquals(EstadoPerfil.Desactivado, repo.deactivate(2).estado)
+        assertEquals(EstadoPerfil.Desactivado, repo.deactivate(2, "Motivo de prueba").estado)
         assertEquals(EstadoPerfil.Aprobado, repo.activate(2).estado)
     }
 

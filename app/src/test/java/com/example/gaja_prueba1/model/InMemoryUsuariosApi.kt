@@ -2,6 +2,7 @@ package com.example.gaja_prueba1.model
 
 import com.example.gaja_prueba1.data.remote.ActualizarRequestDto
 import com.example.gaja_prueba1.data.remote.CambiarPasswordDto
+import com.example.gaja_prueba1.data.remote.DesactivarDto
 import com.example.gaja_prueba1.data.remote.LoginRequestDto
 import com.example.gaja_prueba1.data.remote.LoginResponseDto
 import com.example.gaja_prueba1.data.remote.NotificationPreferencesDto
@@ -111,7 +112,7 @@ class InMemoryUsuariosApi : UsuariosApi {
         return replace(id) { it.copy(estado = "RECHAZADO", motivoRechazo = body.motivo) }
     }
 
-    override suspend fun desactivar(id: Long): UsuarioDto {
+    override suspend fun desactivar(id: Long, body: DesactivarDto): UsuarioDto {
         check()
         return replace(id) { it.copy(estado = "DESACTIVADO") }
     }

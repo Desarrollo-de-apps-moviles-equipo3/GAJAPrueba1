@@ -85,7 +85,7 @@ class FakeUsuariosRepository(
         lastRejectReason = motivo
         return action(id) { it.copy(estado = EstadoPerfil.Rechazado, motivoRechazo = motivo) }
     }
-    override suspend fun deactivate(id: Long) = action(id) { it.copy(estado = EstadoPerfil.Desactivado) }
+    override suspend fun deactivate(id: Long, motivo: String) = action(id) { it.copy(estado = EstadoPerfil.Desactivado) }
     override suspend fun activate(id: Long) = action(id) { it.copy(estado = EstadoPerfil.Aprobado) }
     override suspend fun sessions(id: Long): List<Sesion> = emptyList()
 }
@@ -233,6 +233,7 @@ class AdminProfilesViewModelTest {
         vm.onDeactivateRequested(ana)
         assertEquals(ana, vm.uiState.value.pendingDeactivate)
 
+        vm.onDeactivateReasonChange("Baja temporal")
         vm.onDeactivateConfirmed()
         val state = vm.uiState.value
         assertNull(state.pendingDeactivate)

@@ -65,6 +65,8 @@ data class CambiarPasswordDto(val actual: String, val nueva: String)
 
 data class RechazoDto(val motivo: String)
 
+data class DesactivarDto(val motivo: String)
+
 data class SesionDto(val id: Long, val fecha: String)
 
 /** Rutas del microservicio de usuarios (puerto 8081). Los errores llegan como {"error": "mensaje"}. */
@@ -112,7 +114,7 @@ interface UsuariosApi {
     suspend fun rechazar(@Path("id") id: Long, @Body body: RechazoDto): UsuarioDto
 
     @PATCH("api/usuarios/{id}/desactivar")
-    suspend fun desactivar(@Path("id") id: Long): UsuarioDto
+    suspend fun desactivar(@Path("id") id: Long, @Body body: DesactivarDto): UsuarioDto
 
     @PATCH("api/usuarios/{id}/activar")
     suspend fun activar(@Path("id") id: Long): UsuarioDto

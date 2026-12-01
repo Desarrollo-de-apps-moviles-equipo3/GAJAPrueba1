@@ -63,6 +63,8 @@ data class AdminProfilesUiState(
     val form: UserFormState? = null,
     val reject: RejectState? = null,
     val pendingDeactivate: Usuario? = null,
+    val deactivateReason: String = "",
+    val deactivateError: String? = null,
     val message: String? = null
 ) {
     fun countOf(f: ProfileFilter): Int = users.count { it.estado == f.estado }
@@ -183,18 +185,32 @@ class AdminProfilesViewModel(
 
     // ---------- Desactivar (pide confirmación) ----------
 
-    fun onDeactivateRequested(user: Usuario) = _uiState.update { it.copy(pendingDeactivate = user) }
+    fun onDeactivateRequested(user: Usuario) = _uiState.update {
+        it.copy(pendingDeactivate = user, deactivateReason = "", deactivateError = null)
+    }
 
-    fun onDeactivateCancelled() = _uiState.update { it.copy(pendingDeactivate = null) }
+    fun onDeactivateCancelled() = _uiState.update {
+        it.copy(pendingDeactivate = null, deactivateReason = "", deactivateError = null)
+    }
+
+    fun onDeactivateReasonChange(value: String) = _uiState.update {
+        it.copy(deactivateReason = value.take(200), deactivateError = null)
+    }
 
     fun onDeactivateConfirmed() {
-        val user = _uiState.value.pendingDeactivate ?: return
-        _uiState.update { it.copy(pendingDeactivate = null) }
+        val state = _uiState.value
+        val user = state.pendingDeactivate ?: return
+        val reason = state.deactivateReason.trim()
+        if (reason.length < 5) {
+            _uiState.update { it.copy(deactivateError = "Escribe un motivo de al menos 5 caracteres") }
+            return
+        }
+        _uiState.update { it.copy(pendingDeactivate = null, deactivateReason = "", deactivateError = null) }
         changeState(
             user = user,
             done = "Usuario desactivado",
             failed = "No pudimos desactivar al usuario"
-        ) { repository.deactivate(user.id) }
+        ) { repository.deactivate(user.id, reason) }
     }
 
     private fun changeState(user: Usuario, done: String, failed: String, action: suspend () -> Usuario) {

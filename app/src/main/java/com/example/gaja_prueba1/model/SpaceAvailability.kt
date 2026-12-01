@@ -7,7 +7,7 @@ import java.util.Calendar
 import java.util.Locale
 
 /** Estado de un horario de un espacio en un día. */
-enum class SlotStatus { Libre, Reservado, Bloqueado, Pasado }
+enum class SlotStatus { Libre, Reservado, Bloqueado, Pasado, TuReserva }
 
 /** Cuadrícula de un mes: [cells] va de lunes a domingo, con null en los huecos antes y después del mes. */
 data class MonthGrid(val year: Int, val month: Int, val cells: List<String?>)
@@ -32,6 +32,10 @@ object SpaceAvailability {
             startHour <= Calendar.getInstance().apply { timeInMillis = nowMillis }.get(Calendar.HOUR_OF_DAY)
         } == true -> SlotStatus.Pasado
         blockFor(space, isoDate, slot, blocks) != null -> SlotStatus.Bloqueado
+        reservations.any {
+            it.isMine && it.space == space.name && it.date == isoDate &&
+                    ReservationValidator.overlaps(it.timeSlot.trim(), slot)
+        } -> SlotStatus.TuReserva
         reservations.any {
             it.space == space.name && it.date == isoDate &&
                     ReservationValidator.overlaps(it.timeSlot.trim(), slot)

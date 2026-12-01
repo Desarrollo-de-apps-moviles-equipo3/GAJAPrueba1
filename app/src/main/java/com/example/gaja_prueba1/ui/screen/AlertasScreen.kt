@@ -43,6 +43,8 @@ import com.example.gaja_prueba1.ui.viewmodels.AlertasViewModel
 fun AlertasScreen(
     email: String,
     onBack: () -> Unit,
+    subtitle: String = "Novedades de tus reservas",
+    modifier: Modifier = Modifier,
     viewModel: AlertasViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -52,7 +54,7 @@ fun AlertasScreen(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(EspaciosPalette.Cream)
             .padding(horizontal = 18.dp)
@@ -68,7 +70,7 @@ fun AlertasScreen(
             }
             Column {
                 Text("Alertas", color = EspaciosPalette.Navy, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                Text("Novedades de tus reservas", color = EspaciosPalette.Slate, fontSize = 12.sp)
+                Text(subtitle, color = EspaciosPalette.Slate, fontSize = 12.sp)
             }
         }
 

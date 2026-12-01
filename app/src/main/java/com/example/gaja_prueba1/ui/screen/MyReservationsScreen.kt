@@ -106,19 +106,16 @@ fun MyReservationsScreen(
     }
 
     reservationDetail?.let { reservation ->
-        val detalleEstado = reservationDetailStatus(reservation)
+        val nowMillis = System.currentTimeMillis()
+        val detalleEstado = reservationDetailStatus(reservation, nowMillis, state.cancellationLimitHours)
         val estado = reservation.estado.uppercase(Locale.ROOT)
-        val late = detalleEstado.label == "Fuera de plazo"
-        val chip = when {
-            late && estado == "PENDIENTE" -> "Pendiente"
-            late -> "Confirmada"
-            else -> detalleEstado.label
-        }
+        val cancelAllowed = !state.isLoadingCancellationRules &&
+                cancellationWindowOpen(reservation, state.cancellationLimitHours, nowMillis)
         ReservationDetailScreen(
             reservation = reservation,
-            statusLabel = chip,
+            statusLabel = detalleEstado.label,
             notice = detalleEstado.message,
-            cancelEnabled = !late,
+            cancelEnabled = cancelAllowed,
             showCancel = (estado == "PENDIENTE" || estado == "APROBADA") && detalleEstado.label != "Pasada",
             reservedBy = displayNameFromEmail(reservation.usuarioEmail),
             onBack = { reservationDetail = null },
@@ -131,17 +128,21 @@ fun MyReservationsScreen(
     }
 
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
+    val nowMillis = System.currentTimeMillis()
+    val hasEnded = { reservation: ReservationResponse ->
+        reservationDetailStatus(reservation, nowMillis, state.cancellationLimitHours).label == "Pasada"
+    }
 
     val pendientes = reservations.filter {
-        it.fecha >= today && it.estado.equals("PENDIENTE", ignoreCase = true)
+        it.fecha >= today && !hasEnded(it) && it.estado.equals("PENDIENTE", ignoreCase = true)
     }
 
     val proximas = reservations.filter {
-        it.fecha >= today && it.estado.equals("APROBADA", ignoreCase = true)
+        it.fecha >= today && !hasEnded(it) && it.estado.equals("APROBADA", ignoreCase = true)
     }
 
     val pasadas = reservations.filter {
-        it.fecha < today &&
+        hasEnded(it) &&
                 !it.estado.equals("CANCELADA", ignoreCase = true) &&
                 !it.estado.equals("RECHAZADA", ignoreCase = true)
     }
@@ -378,6 +379,9 @@ fun MyReservationsScreen(
                         ReservationCard(
                             reservation = reservation,
                             isPast = selectedTab == ReservationTab.PASADAS,
+                            cancellationLimitHours = state.cancellationLimitHours,
+                            isLoadingCancellationRules = state.isLoadingCancellationRules,
+                            nowMillis = nowMillis,
                             onCancelClick = { reservationToCancel = reservation },
                             canHide = canHideReservation(reservation),
                             isHiding = state.hidingReservationId == reservation.id,
@@ -442,6 +446,9 @@ fun MyReservationsScreen(
 private fun ReservationCard(
     reservation: ReservationResponse,
     isPast: Boolean,
+    cancellationLimitHours: Int,
+    isLoadingCancellationRules: Boolean,
+    nowMillis: Long,
     canHide: Boolean,
     isHiding: Boolean,
     onCancelClick: () -> Unit,
@@ -539,10 +546,37 @@ private fun ReservationCard(
                 )
             }
 
+            if (reservation.afectadaPorBloqueo) {
+                Surface(
+                    modifier = Modifier.padding(start = 52.dp, top = 6.dp),
+                    color = EspaciosPalette.DangerSoft,
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = "Afectada por un bloqueo de agenda" +
+                                (reservation.motivoBloqueo?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        color = EspaciosPalette.Danger,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+
             val canCancel = !isPast && (
                     reservation.estado.equals("PENDIENTE", ignoreCase = true) ||
                             reservation.estado.equals("APROBADA", ignoreCase = true)
                     )
+            val cancellationAllowed = canCancel && !isLoadingCancellationRules &&
+                    cancellationWindowOpen(reservation, cancellationLimitHours, nowMillis)
+
+            if (canCancel && !isLoadingCancellationRules && !cancellationAllowed) {
+                Text(
+                    text = "Ya no puedes cancelar: se requieren $cancellationLimitHours horas de anticipación.",
+                    modifier = Modifier.padding(start = 52.dp, top = 5.dp),
+                    color = EspaciosPalette.Danger,
+                    fontSize = 10.sp
+                )
+            }
 
             if (canCancel || canHide) {
                 Row(
@@ -555,8 +589,15 @@ private fun ReservationCard(
                         }
                     }
                     if (canCancel) {
-                        TextButton(onClick = onCancelClick) {
-                            Text("Cancelar", color = EspaciosPalette.Orange)
+                        TextButton(onClick = onCancelClick, enabled = cancellationAllowed) {
+                            Text(
+                                when {
+                                    cancellationAllowed -> "Cancelar"
+                                    isLoadingCancellationRules -> "Revisando plazo…"
+                                    else -> "Fuera de plazo"
+                                },
+                                color = if (cancellationAllowed) EspaciosPalette.Orange else EspaciosPalette.Slate
+                            )
                         }
                     }
                 }
@@ -599,7 +640,8 @@ private fun formatDate(date: String): String {
 
 private fun reservationDetailStatus(
     reservation: ReservationResponse,
-    nowMillis: Long = System.currentTimeMillis()
+    nowMillis: Long = System.currentTimeMillis(),
+    cancellationLimitHours: Int = 2
 ): ReservationDetailStatus {
     val estado = reservation.estado.uppercase(Locale.ROOT)
 
@@ -618,13 +660,6 @@ private fun reservationDetailStatus(
         ?.let { parseReservationTime(reservation.fecha, it) }
 
     if (inicio != null && termino != null) {
-        if (estado == "PENDIENTE" && nowMillis >= inicio) {
-            return ReservationDetailStatus(
-                "Fuera de plazo",
-                "La solicitud sigue pendiente, pero el horario ya comenzó."
-            )
-        }
-
         if (nowMillis >= termino) {
             return ReservationDetailStatus(
                 "Pasada",
@@ -632,10 +667,17 @@ private fun reservationDetailStatus(
             )
         }
 
-        if (nowMillis >= inicio - 2 * 60 * 60 * 1000L) {
+        if (estado == "PENDIENTE" && nowMillis >= inicio) {
             return ReservationDetailStatus(
                 "Fuera de plazo",
-                "Faltan menos de 2 horas: ya no puedes cancelar esta reserva."
+                "La solicitud sigue pendiente, pero el horario ya comenzó."
+            )
+        }
+
+        if (nowMillis > inicio - cancellationLimitHours * 60 * 60 * 1000L) {
+            return ReservationDetailStatus(
+                "Fuera de plazo",
+                "Ya no puedes cancelar: debes hacerlo con al menos $cancellationLimitHours horas de anticipación."
             )
         }
     }
@@ -651,10 +693,24 @@ private fun parseReservationTime(fecha: String, hora: String): Long? {
     return try {
         SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).apply {
             isLenient = false
+            timeZone = java.util.TimeZone.getTimeZone("America/Santiago")
         }.parse("$fecha $hora")?.time
     } catch (_: Exception) {
         null
     }
+}
+
+private fun cancellationWindowOpen(
+    reservation: ReservationResponse,
+    cancellationLimitHours: Int,
+    nowMillis: Long
+): Boolean {
+    val state = reservation.estado.uppercase(Locale.ROOT)
+    if (state != "PENDIENTE" && state != "APROBADA") return false
+    val startText = reservation.horario.split("-").firstOrNull()?.trim() ?: return false
+    val startMillis = parseReservationTime(reservation.fecha, startText) ?: return false
+    val deadline = startMillis - cancellationLimitHours * 60 * 60 * 1000L
+    return nowMillis <= deadline
 }
 
 

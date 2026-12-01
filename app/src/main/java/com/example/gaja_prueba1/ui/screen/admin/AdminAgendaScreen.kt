@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -46,13 +47,17 @@ import com.example.gaja_prueba1.validation.ReservationValidator
  */
 @Composable
 fun AdminAgendaScreen(
+    userEmail: String = "",
     modifier: Modifier = Modifier,
     viewModel: AdminAgendaViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(userEmail) {
+        viewModel.setUserEmail(userEmail)
+        viewModel.refresh()
+    }
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -124,13 +129,25 @@ private fun DayEditorDialog(
                     fontWeight = FontWeight.SemiBold,
                     color = EspaciosPalette.Navy
                 )
-                Text(
-                    text = "Marca los horarios que quieres bloquear. Los desmarcados quedan disponibles.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = EspaciosPalette.Slate
-                )
+                if (editor.isLoading) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.padding(4.dp))
+                        Text("Revisando reservas y bloqueos…", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                editor.loadError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
 
-                ReservationValidator.SLOTS.forEach { slot ->
+                if (!editor.isLoading && editor.loadError == null) {
+                    Text(
+                        text = "Marca los horarios que quieres bloquear. Los desmarcados quedan disponibles.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = EspaciosPalette.Slate
+                    )
+                }
+
+                if (!editor.isLoading && editor.loadError == null) ReservationValidator.SLOTS.forEach { slot ->
                     val checked = slot in editor.checked
                     val reserved = state.reservations.any {
                         it.space == space.name && it.date == editor.day &&
@@ -174,12 +191,18 @@ private fun DayEditorDialog(
                 }
 
                 if (plan.affected.isNotEmpty()) {
-                    AffectedReservations(plan.affected.map { "${it.timeSlot} · ${it.reason}" })
+                    AffectedReservations(
+                        lines = plan.affected.map { "${it.ownerEmail ?: "Usuario"} · ${it.timeSlot}" },
+                        newAlerts = plan.toMarkAffected.size
+                    )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onSave, enabled = plan.hasChanges && !editor.isSaving) {
+            TextButton(
+                onClick = onSave,
+                enabled = plan.hasChanges && !editor.isSaving && !editor.isLoading && editor.loadError == null
+            ) {
                 Text(if (editor.isSaving) "Guardando…" else "Guardar")
             }
         },
@@ -190,7 +213,7 @@ private fun DayEditorDialog(
 }
 
 @Composable
-private fun AffectedReservations(lines: List<String>) {
+private fun AffectedReservations(lines: List<String>, newAlerts: Int) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -204,7 +227,11 @@ private fun AffectedReservations(lines: List<String>) {
         )
         lines.forEach { Text("• $it", fontSize = 12.sp, color = EspaciosPalette.Danger) }
         Text(
-            text = "Estas reservas no se cancelan solas: avisa a quienes reservaron.",
+            text = if (newAlerts == 0) {
+                "Estas reservas ya están marcadas como afectadas."
+            } else {
+                "Al guardar, se marcarán y sus usuarios recibirán un aviso en Alertas."
+            },
             fontSize = 11.sp,
             color = EspaciosPalette.Slate
         )

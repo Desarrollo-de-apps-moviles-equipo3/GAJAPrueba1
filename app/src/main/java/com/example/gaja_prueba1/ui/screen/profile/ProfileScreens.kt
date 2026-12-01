@@ -300,7 +300,7 @@ private val faqs = listOf(
     "¿Con cuántos días de anticipación puedo reservar?" to
             "Hasta 7 días hacia adelante. No se pueden reservar fechas pasadas.",
     "¿Cuántas reservas puedo tener por día?" to
-            "Hasta 3 reservas activas en el mismo día. Un horario ocupado por otra reserva no se puede tomar.",
+            "No hay un límite diario. Cada horario debe estar disponible y no bloqueado.",
     "¿Puedo cancelar una reserva?" to
             "Sí, hasta 2 horas antes del horario reservado, desde Reservas.",
     "¿Por qué me rechazaron una reserva?" to

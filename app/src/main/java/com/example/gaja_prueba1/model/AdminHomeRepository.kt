@@ -3,6 +3,7 @@ package com.example.gaja_prueba1.model
 import com.example.gaja_prueba1.data.remote.ApiClient
 import com.example.gaja_prueba1.data.remote.ApiConfig
 import com.example.gaja_prueba1.data.remote.IncidenciasApi
+import com.example.gaja_prueba1.validation.ReservationValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -46,17 +47,20 @@ class RemoteAdminHomeRepository(
 
 /**
  * Ordena las solicitudes pendientes por fecha y hora, marca las que chocan con otra
- * (mismo espacio, fecha y horario) y deja las [limit] primeras. Las que ya pasaron no se muestran.
+ * (mismo espacio, fecha e intervalos superpuestos) y deja las [limit] primeras. Las que ya pasaron no se muestran.
  */
 fun buildHomeItems(
     pending: List<AdminReservation>,
     todayIso: String,
     limit: Int = 3
 ): List<AdminHomeItem> {
-    val conflicts = pending
-        .groupBy { Triple(it.space, it.date, it.slot) }
-        .filterValues { it.size > 1 }
-        .keys
+    val conflicts = pending.filter { reservation ->
+        pending.any { other ->
+            other.id != reservation.id && other.space == reservation.space &&
+                    other.date == reservation.date &&
+                    ReservationValidator.overlaps(other.slot, reservation.slot)
+        }
+    }.map { it.id }.toSet()
 
     return pending
         .filter { it.date >= todayIso }
@@ -65,7 +69,7 @@ fun buildHomeItems(
         .map { reservation ->
             AdminHomeItem(
                 reservation = reservation,
-                hasConflict = Triple(reservation.space, reservation.date, reservation.slot) in conflicts,
+                hasConflict = reservation.id in conflicts,
                 whenLabel = whenLabel(reservation, todayIso)
             )
         }

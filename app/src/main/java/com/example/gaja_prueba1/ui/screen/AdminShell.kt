@@ -145,8 +145,10 @@ fun AdminShell(
                     AdminSpacesAndCategoriesScreen(modifier = content)
 
                 menuDestination == "Alertas" ->
-                    AdminAlertsScreen(
-                        onOpenIncidents = { openDestination("Incidencias") },
+                    AlertasScreen(
+                        email = userEmail,
+                        onBack = { menuDestination = null },
+                        subtitle = "Avisos para administración",
                         modifier = content
                     )
 
@@ -180,7 +182,7 @@ fun AdminShell(
                         onCreateUser = { selectedIndex = AdminTab.Perfiles.ordinal },
                         onReports = { openDestination("Reportes") }
                     )
-                    AdminTab.Agenda -> AdminAgendaScreen(modifier = content)
+                    AdminTab.Agenda -> AdminAgendaScreen(userEmail = userEmail, modifier = content)
                     AdminTab.Reservas -> AdminReservationsScreen(modifier = content)
                     AdminTab.Perfiles -> AdminProfilesScreen(modifier = content)
                     AdminTab.Mas -> AdminMoreScreen(

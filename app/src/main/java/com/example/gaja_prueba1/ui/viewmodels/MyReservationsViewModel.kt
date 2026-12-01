@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 data class MyReservationsUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
+    val cancellationLimitHours: Int = 2,
+    val isLoadingCancellationRules: Boolean = true,
     val cancelError: String? = null,
     val hideError: String? = null,
     val hidingReservationId: Long? = null,
@@ -25,8 +27,9 @@ data class MyReservationsUiState(
 
 
 
-class MyReservationsViewModel : ViewModel() {
-    private val repository = RemoteReservationsRepository()
+class MyReservationsViewModel(
+    private val repository: RemoteReservationsRepository = RemoteReservationsRepository()
+) : ViewModel() {
 
     private val _reservations =
         MutableStateFlow<List<ReservationResponse>>(emptyList())
@@ -61,6 +64,22 @@ class MyReservationsViewModel : ViewModel() {
                 )
             }
         }
+
+        // Leer el plazo vigente del servidor sin bloquear la lista si la ruta de reglas falla.
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingCancellationRules = true) }
+            try {
+                val hours = repository.reglas().cancellationLimitHours
+                _uiState.update {
+                    it.copy(cancellationLimitHours = hours, isLoadingCancellationRules = false)
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                // El valor predeterminado coincide con la regla inicial del servicio.
+                _uiState.update { it.copy(isLoadingCancellationRules = false) }
+            }
+        }
     }
 
     fun cancelReservation(id: Long, email: String) {
@@ -77,6 +96,8 @@ class MyReservationsViewModel : ViewModel() {
                 _reservations.value = _reservations.value
                     .filterNot { it.id == cancelled.id } + cancelled
                 _uiState.value = MyReservationsUiState(
+                    cancellationLimitHours = _uiState.value.cancellationLimitHours,
+                    isLoadingCancellationRules = false,
                     cancellationCompleted = true,
                     cancelledReservation = cancelled
                 )
@@ -97,7 +118,7 @@ class MyReservationsViewModel : ViewModel() {
                 val message = when (exception) {
                     is IOException -> "Sin conexión. No se pudo confirmar la cancelación; tu reserva sigue activa. Inténtalo de nuevo cuando tengas internet."
                     is HttpException -> when (exception.code()) {
-                        409 -> "No se puede cancelar: la reserva está dentro del plazo límite de 2 horas."
+                        409 -> "No se puede cancelar: debes hacerlo con al menos ${_uiState.value.cancellationLimitHours} horas de anticipación."
                         else -> "El servicio no pudo cancelar la reserva. Inténtalo de nuevo."
                     }
                     else -> "No se pudo cancelar la reserva. Inténtalo de nuevo."

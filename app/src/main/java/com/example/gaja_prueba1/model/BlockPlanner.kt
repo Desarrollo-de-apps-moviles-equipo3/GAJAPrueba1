@@ -5,14 +5,17 @@ import com.example.gaja_prueba1.validation.ReservationValidator
 
 /**
  * Lo que hay que hacer en el servicio para que los horarios bloqueados de un día queden como el admin los marcó.
- * [affected] son las reservas que ya existían en los horarios que se van a bloquear.
+ * [affected] son reservas activas que se cruzan con los horarios que quedarán bloqueados.
  */
 data class BlockPlan(
     val toCreate: List<String>,
     val toDelete: List<BloqueoDto>,
-    val affected: List<Booking>
+    val affected: List<Booking>,
+    val toMarkAffected: List<Booking>,
+    val toUnmarkAffected: List<Booking>
 ) {
-    val hasChanges: Boolean get() = toCreate.isNotEmpty() || toDelete.isNotEmpty()
+    val hasChanges: Boolean get() = toCreate.isNotEmpty() || toDelete.isNotEmpty() ||
+            toMarkAffected.isNotEmpty() || toUnmarkAffected.isNotEmpty()
 }
 
 object BlockPlanner {
@@ -39,10 +42,17 @@ object BlockPlanner {
                 block !in toDelete && ReservationValidator.overlaps(block.timeSlot.trim(), hour)
             }
         }
-        val affected = reservations.filter {
-            it.space == space.name && it.date == day &&
-                    toCreate.any { blockedHour -> ReservationValidator.overlaps(it.timeSlot.trim(), blockedHour) }
+        val dayReservations = reservations.filter { it.space == space.name && it.date == day }
+        val affected = dayReservations.filter { booking ->
+            checked.any { blockedHour -> ReservationValidator.overlaps(booking.timeSlot.trim(), blockedHour) }
         }
-        return BlockPlan(toCreate, toDelete, affected)
+        val affectedIds = affected.mapNotNull { it.reservationId }.toSet()
+        val toMarkAffected = dayReservations.filter {
+            it.reservationId != null && it.reservationId in affectedIds && !it.affectedByBlock
+        }
+        val toUnmarkAffected = dayReservations.filter {
+            it.reservationId != null && it.reservationId !in affectedIds && it.affectedByBlock
+        }
+        return BlockPlan(toCreate, toDelete, affected, toMarkAffected, toUnmarkAffected)
     }
 }

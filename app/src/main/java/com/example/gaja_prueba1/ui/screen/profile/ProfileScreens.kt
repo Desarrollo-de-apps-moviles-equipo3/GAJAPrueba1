@@ -38,6 +38,7 @@ import com.example.gaja_prueba1.ui.components.SlowServiceNotice
 import com.example.gaja_prueba1.model.SUPPORT_CATEGORIES
 import com.example.gaja_prueba1.model.SupportRequest
 import com.example.gaja_prueba1.model.TicketStatus
+import com.example.gaja_prueba1.model.SupportContact
 import com.example.gaja_prueba1.ui.components.GajaButton
 import com.example.gaja_prueba1.ui.components.GajaCard
 import com.example.gaja_prueba1.ui.components.GajaFilterChip
@@ -359,10 +360,20 @@ class HelpActions(
 )
 
 @Composable
-fun HelpScreen(actions: HelpActions) {
+fun HelpScreen(actions: HelpActions, contact: SupportContact? = null) {
     ProfileScaffold("Ayuda y soporte", actions.onBack, null, {}) {
         GajaButton(text = "Nueva solicitud", onClick = actions.onNewRequest)
         TextButton(onClick = actions.onTracking) { Text("Seguimiento de solicitudes") }
+
+        contact?.let {
+            Text(
+                "Contacto",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = EspaciosPalette.Navy
+            )
+            Text("${it.email} · ${it.phone}")
+            Text(it.hours, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
 
         Text(
             "Preguntas frecuentes",

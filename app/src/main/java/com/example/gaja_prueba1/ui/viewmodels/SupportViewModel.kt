@@ -8,6 +8,7 @@ import com.example.gaja_prueba1.model.RemoteSupportRepository
 import com.example.gaja_prueba1.model.SupportException
 import com.example.gaja_prueba1.model.SupportRepository
 import com.example.gaja_prueba1.model.SupportRequest
+import com.example.gaja_prueba1.model.SupportContact
 import com.example.gaja_prueba1.validation.ProfileValidator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -42,6 +43,7 @@ data class SupportUiState(
     val reservationsError: Boolean = false,
     val form: NewRequestForm = NewRequestForm(),
     val sentCode: String? = null,
+    val contact: SupportContact? = null,
     val message: String? = null
 ) {
     val sent: Boolean get() = sentCode != null
@@ -70,6 +72,19 @@ class SupportViewModel(
             _uiState.value = SupportUiState()
         }
         loadedFor = email
+    }
+
+    fun loadContact() {
+        viewModelScope.launch {
+            try {
+                val contact = repository.contact()
+                _uiState.update { it.copy(contact = contact) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Si falla, simplemente no se muestra el contacto.
+            }
+        }
     }
 
     fun load(email: String) {

@@ -71,6 +71,7 @@ fun ProfileFlow(
             ProfileDestination.ChangePassword,
             ProfileDestination.Notifications -> profileViewModel.load(email)
 
+            ProfileDestination.Help -> supportViewModel.loadContact()
             ProfileDestination.Tracking -> supportViewModel.load(email)
             ProfileDestination.NewRequest -> supportViewModel.loadReservations(email)
             else -> Unit
@@ -159,6 +160,7 @@ fun ProfileFlow(
         )
 
         ProfileDestination.Help -> HelpScreen(
+            contact = supportState.contact,
             actions = HelpActions(
                 onBack = backToMenu,
                 onTracking = { destination = ProfileDestination.Tracking },

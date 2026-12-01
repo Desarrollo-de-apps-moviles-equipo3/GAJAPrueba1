@@ -7,6 +7,7 @@ import com.example.gaja_prueba1.model.RemoteSupportRepository
 import com.example.gaja_prueba1.model.SupportException
 import com.example.gaja_prueba1.model.SupportRequest
 import com.example.gaja_prueba1.model.TicketStatus
+import com.example.gaja_prueba1.model.SupportContact
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,7 +94,20 @@ class AdminSupportViewModel(
         loadJob = viewModelScope.launch {
             try {
                 val tickets = repository.all().map { it.toTicket() }
-                _uiState.update { it.copy(tickets = tickets, isLoading = false) }
+                val remote = try {
+                    repository.contact()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                _uiState.update {
+                    it.copy(
+                        tickets = tickets,
+                        isLoading = false,
+                        contact = remote?.let { c -> ContactInfo(c.email, c.phone, c.hours) } ?: it.contact
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -177,12 +191,28 @@ class AdminSupportViewModel(
             _uiState.update { it.copy(contactError = error) }
             return
         }
-        _uiState.update {
-            it.copy(
-                contact = draft.copy(email = draft.email.trim(), phone = draft.phone.trim(), hours = draft.hours.trim()),
-                editingContact = false,
-                message = "Contacto actualizado"
-            )
+        if (_uiState.value.isSaving) return
+        val clean = draft.copy(email = draft.email.trim(), phone = draft.phone.trim(), hours = draft.hours.trim())
+        _uiState.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            try {
+                val saved = repository.saveContact(SupportContact(clean.email, clean.phone, clean.hours))
+                _uiState.update {
+                    it.copy(
+                        contact = ContactInfo(saved.email, saved.phone, saved.hours),
+                        editingContact = false,
+                        isSaving = false,
+                        message = "Contacto actualizado"
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSaving = false, contactError = (e as? SupportException)?.message
+                        ?: "No pudimos guardar el contacto. Inténtalo de nuevo.")
+                }
+            }
         }
     }
 }

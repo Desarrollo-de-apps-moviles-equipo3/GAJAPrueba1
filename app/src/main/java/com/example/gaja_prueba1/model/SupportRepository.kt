@@ -7,6 +7,7 @@ import com.example.gaja_prueba1.data.remote.IncidenciasApi
 import com.example.gaja_prueba1.data.remote.ResponderSolicitudDto
 import com.example.gaja_prueba1.data.remote.SolicitudDto
 import com.example.gaja_prueba1.data.remote.SoporteApi
+import com.example.gaja_prueba1.data.remote.ContactoDto
 import com.google.gson.JsonParser
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,7 @@ data class SupportRequest(
 
 class SupportException(message: String) : Exception(message)
 
+data class SupportContact(val email: String, val phone: String, val hours: String)
 val SUPPORT_CATEGORIES = listOf("Reservas", "Mi cuenta", "Notificaciones", "Una cancha o espacio", "Otro")
 
 private val previousSupportCategories = setOf("Reservas", "Mi cuenta", "Una cancha o espacio", "Otro")
@@ -44,12 +46,18 @@ interface SupportRepository {
     suspend fun create(subject: String, category: String, description: String, reservationId: Long?): SupportRequest
     suspend fun mine(): List<SupportRequest>
     suspend fun previous(email: String): List<SupportRequest> = emptyList()
+
+    suspend fun contact(): SupportContact? = null
 }
 
 interface AdminSupportRepository {
     suspend fun all(): List<SupportRequest>
     suspend fun reply(id: Long, response: String): SupportRequest
     suspend fun resolve(id: Long): SupportRequest
+
+    suspend fun contact(): SupportContact? = null
+
+    suspend fun saveContact(contact: SupportContact): SupportContact = contact
 }
 
 class RemoteSupportRepository(
@@ -89,6 +97,14 @@ class RemoteSupportRepository(
         call { api.responder(id, ResponderSolicitudDto(response.trim())).toRequest() }
 
     override suspend fun resolve(id: Long): SupportRequest = call { api.resolver(id).toRequest() }
+
+    override suspend fun contact(): SupportContact? =
+        call { api.contacto().let { SupportContact(it.correo, it.telefono, it.horario) } }
+
+    override suspend fun saveContact(contact: SupportContact): SupportContact = call {
+        api.guardarContacto(ContactoDto(contact.email, contact.phone, contact.hours))
+            .let { SupportContact(it.correo, it.telefono, it.horario) }
+    }
 
     private suspend fun <T> call(block: suspend () -> T): T = withContext(Dispatchers.IO) {
         try {

@@ -7,6 +7,7 @@ import com.example.gaja_prueba1.data.remote.IncidenciasApi
 import com.example.gaja_prueba1.data.remote.ResponderSolicitudDto
 import com.example.gaja_prueba1.data.remote.SolicitudDto
 import com.example.gaja_prueba1.data.remote.SoporteApi
+import com.example.gaja_prueba1.data.remote.ContactoDto
 import kotlinx.coroutines.runBlocking
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -48,6 +49,12 @@ class RemoteSupportRepositoryTest {
             assertEquals(ticket?.id, id)
             return checkNotNull(ticket).copy(estado = "RESUELTA").also { ticket = it }
         }
+
+        private var contact = ContactoDto("reservas@gaja.cl", "+56 2 1111 1111", "Lunes a viernes")
+
+        override suspend fun contacto(): ContactoDto = contact
+
+        override suspend fun guardarContacto(body: ContactoDto): ContactoDto = body.also { contact = it }
     }
 
     private class FakeIncidenciasApi : IncidenciasApi {

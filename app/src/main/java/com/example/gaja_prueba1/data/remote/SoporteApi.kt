@@ -5,6 +5,7 @@ import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.PUT
 
 data class CrearSolicitudDto(
     val asunto: String,
@@ -14,6 +15,8 @@ data class CrearSolicitudDto(
 )
 
 data class ResponderSolicitudDto(val respuesta: String)
+
+data class ContactoDto(val correo: String, val telefono: String, val horario: String)
 
 data class SolicitudDto(
     val id: Long,
@@ -42,4 +45,10 @@ interface SoporteApi {
 
     @PATCH("api/soporte/{id}/resolver")
     suspend fun resolver(@Path("id") id: Long): SolicitudDto
+
+    @GET("api/soporte/contacto")
+    suspend fun contacto(): ContactoDto
+
+    @PUT("api/soporte/contacto")
+    suspend fun guardarContacto(@Body body: ContactoDto): ContactoDto
 }

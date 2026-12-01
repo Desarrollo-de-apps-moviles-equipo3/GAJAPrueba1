@@ -59,6 +59,7 @@ class AdminSpacesActions(
     val onEnable: (Space) -> Unit,
     val onDeleteRequested: (Space) -> Unit,
     val onDeleteCancelled: () -> Unit,
+    val onDeleteReasonChange: (String) -> Unit,
     val onDeleteConfirmed: () -> Unit
 )
 
@@ -87,6 +88,7 @@ fun AdminSpacesScreen(
         onEnable = viewModel::onEnable,
         onDeleteRequested = viewModel::onDeleteRequested,
         onDeleteCancelled = viewModel::onDeleteCancelled,
+        onDeleteReasonChange = viewModel::onDeleteReasonChange,
         onDeleteConfirmed = viewModel::onDeleteConfirmed
     )
     AdminSpacesContent(state = state, actions = actions, modifier = modifier)
@@ -140,7 +142,18 @@ fun AdminSpacesContent(
         AlertDialog(
             onDismissRequest = actions.onDeleteCancelled,
             title = { Text("¿Eliminar ${space.name}?") },
-            text = { Text("Esta acción no se puede deshacer. Si solo quieres sacarlo de circulación, mejor deshabilítalo.") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Esta acción no se puede deshacer. Si solo quieres sacarlo de circulación, mejor deshabilítalo.")
+                    GajaTextField(
+                        value = state.deleteReason,
+                        onValueChange = actions.onDeleteReasonChange,
+                        label = "Motivo de la eliminación",
+                        errorText = state.deleteError,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
             confirmButton = {
                 TextButton(onClick = actions.onDeleteConfirmed) {
                     Text("Eliminar", color = MaterialTheme.colorScheme.error)

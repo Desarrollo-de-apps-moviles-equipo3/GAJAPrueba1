@@ -151,6 +151,7 @@ class AdminSpacesViewModelTest {
     fun eliminarQuitaElEspacioDeLaLista() {
         val vm = AdminSpacesViewModel(repo())
         vm.onDeleteRequested(vm.uiState.value.spaces.first { it.id == "tenis-1" })
+        vm.onDeleteReasonChange("Cancha en desuso")
         vm.onDeleteConfirmed()
 
         val state = vm.uiState.value

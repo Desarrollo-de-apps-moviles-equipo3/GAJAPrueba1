@@ -18,13 +18,20 @@ data class ReservaDto(
     val estado: String,         // PENDIENTE, APROBADA, RECHAZADA o CANCELADA
     val creadaEn: String? = null,
     val motivoRechazo: String? = null,
-    val ocultaParaUsuario: Boolean = false
+    val ocultaParaUsuario: Boolean = false,
+    val afectadaPorBloqueo: Boolean = false,
+    val motivoBloqueo: String? = null
 )
 
 /** Cuerpo para aprobar o rechazar. [motivoRechazo] solo se envía al rechazar. */
 data class ActualizarEstadoDto(
     val estado: String,
     val motivoRechazo: String? = null
+)
+
+data class ActualizarAfectacionBloqueoDto(
+    val afectada: Boolean,
+    val motivoBloqueo: String? = null
 )
 
 /**
@@ -46,6 +53,12 @@ interface AdminReservasApi {
     suspend fun actualizarEstado(
         @Path("id") id: Long,
         @Body body: ActualizarEstadoDto
+    ): ReservaDto
+
+    @PATCH("api/reservas/{id}/afectacion-bloqueo")
+    suspend fun actualizarAfectacionBloqueo(
+        @Path("id") id: Long,
+        @Body body: ActualizarAfectacionBloqueoDto
     ): ReservaDto
 }
 

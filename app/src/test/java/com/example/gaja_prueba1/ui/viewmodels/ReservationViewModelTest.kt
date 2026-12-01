@@ -10,6 +10,7 @@ import com.example.gaja_prueba1.model.Space
 import com.example.gaja_prueba1.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -19,6 +20,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
+import retrofit2.HttpException
 import java.util.Calendar
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -103,6 +105,51 @@ class ReservationViewModelTest {
         assertNull(viewModel.uiState.value.selectedEndHour)
         assertEquals("Ese rango no está disponible", viewModel.uiState.value.slotError)
         coVerify(exactly = 0) { repository.crearReserva(any()) }
+    }
+
+    @Test
+    fun enviar_sin_datos_marca_errores_y_no_llama_al_repositorio() = runTest {
+        val repository = mockk<RemoteReservationsRepository>()
+        val blocks = mockk<BlocksRepository>()
+        coEvery { repository.reglas() } returns ReservationRules(7, 2, 8, 23)
+        val viewModel = ReservationViewModel(mockk<Application>(relaxed = true), repository, blocks)
+        viewModel.start(testSpace(), "cadete@gaja.cl")
+        advanceUntilIdle()
+
+        viewModel.submit()
+
+        assertEquals("Selecciona una fecha", viewModel.uiState.value.dateError)
+        assertEquals("Selecciona la hora inicial y la hora final", viewModel.uiState.value.slotError)
+        assertEquals("El motivo es obligatorio", viewModel.uiState.value.reasonError)
+        coVerify(exactly = 0) { repository.crearReserva(any()) }
+    }
+
+    @Test
+    fun respuesta_409_muestra_que_el_horario_se_ocupo_o_bloqueo() = runTest {
+        val repository = mockk<RemoteReservationsRepository>()
+        val blocks = mockk<BlocksRepository>()
+        val conflict = mockk<HttpException>()
+        every { conflict.code() } returns 409
+        stubAvailableDay(repository, blocks)
+        coEvery { repository.crearReserva(any()) } throws conflict
+        val viewModel = ReservationViewModel(mockk<Application>(relaxed = true), repository, blocks)
+        viewModel.start(testSpace(), "cadete@gaja.cl")
+        advanceUntilIdle()
+        viewModel.onDateSelected(tomorrow())
+        advanceUntilIdle()
+        viewModel.onTimeHourSelected(8)
+        viewModel.onTimeHourSelected(10)
+        viewModel.onReasonChanged("Entrenamiento")
+
+        viewModel.submit()
+        advanceUntilIdle()
+
+        assertEquals(
+            "Ese horario acaba de ocuparse o fue bloqueado. Actualiza la selección e inténtalo de nuevo.",
+            viewModel.uiState.value.saveError
+        )
+        assertEquals(false, viewModel.uiState.value.saved)
+        assertEquals(false, viewModel.uiState.value.isSaving)
     }
 
     private fun stubAvailableDay(

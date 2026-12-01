@@ -140,6 +140,14 @@ fun ReservationDetailScreen(
                         reservation.motivoRechazo?.takeIf { it.isNotBlank() } ?: "Sin motivo"
                     )
                 }
+                if (reservation.afectadaPorBloqueo) {
+                    DetailItem(
+                        Icons.Outlined.Info,
+                        "Afectada por bloqueo",
+                        reservation.motivoBloqueo?.takeIf { it.isNotBlank() }
+                            ?: "Contacta a administración para revisar esta reserva."
+                    )
+                }
             }
 
             notice?.let {

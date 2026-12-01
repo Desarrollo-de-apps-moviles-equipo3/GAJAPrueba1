@@ -1,6 +1,7 @@
 package com.example.gaja_prueba1.model
 
 import com.example.gaja_prueba1.data.remote.ActualizarEstadoDto
+import com.example.gaja_prueba1.data.remote.ActualizarAfectacionBloqueoDto
 import com.example.gaja_prueba1.data.remote.ActualizarReglasReservaDto
 import com.example.gaja_prueba1.data.remote.ReservaDto
 import com.example.gaja_prueba1.data.remote.AdminReservasApi
@@ -34,6 +35,18 @@ class AdminReservationsRepositoryTest {
             lastBody = body
             val updated = data.first { it.id == id }.copy(
                 estado = body.estado, motivoRechazo = body.motivoRechazo
+            )
+            data[data.indexOfFirst { it.id == id }] = updated
+            return updated
+        }
+
+        override suspend fun actualizarAfectacionBloqueo(
+            id: Long,
+            body: ActualizarAfectacionBloqueoDto
+        ): ReservaDto {
+            val updated = data.first { it.id == id }.copy(
+                afectadaPorBloqueo = body.afectada,
+                motivoBloqueo = body.motivoBloqueo
             )
             data[data.indexOfFirst { it.id == id }] = updated
             return updated

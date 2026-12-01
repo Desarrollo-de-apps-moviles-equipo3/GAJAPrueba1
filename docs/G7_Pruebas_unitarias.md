@@ -16,6 +16,12 @@ G7 verifica con pruebas automatizadas las reglas de reserva, la selección de ho
 
 Se permitió inyectar `RemoteReservationsRepository` y `BlocksRepository` en `ReservationViewModel`, manteniendo valores predeterminados para el uso normal de la aplicación. En las pruebas se reemplazan por dobles controlados; esto evita llamadas de red y permite observar con precisión qué datos se envían.
 
+### ViewModel de Mis reservas
+
+`MyReservationsViewModelTest` verifica que se carguen las reservas y el plazo de cancelación desde el repositorio, que una cancelación exitosa actualice el estado y muestre confirmación, que un rechazo HTTP 409 presente el límite vigente y que ocultar una reserva la quite de la lista del usuario sin borrar el registro administrativo.
+
+Para poder probarlo sin red, `MyReservationsViewModel` recibe `RemoteReservationsRepository` por constructor. El repositorio real sigue siendo el valor predeterminado; las pruebas inyectan un doble que responde de forma controlada.
+
 ### Reportes, reglas y repositorios
 
 - `AdminReportsViewModelTest` revisa que el informe cuente aprobadas y rechazadas, ignore pendientes y canceladas, y pueda agrupar por usuario o recinto.
@@ -40,6 +46,7 @@ En la vista **Por usuario** se quitó la frase que indicaba tocar a una persona 
 - `app/src/test/java/com/example/gaja_prueba1/model/RemoteReservationsRepositoryTest.kt`
 - `app/src/test/java/com/example/gaja_prueba1/model/AdminReportsRepositoryTest.kt`
 - `app/src/test/java/com/example/gaja_prueba1/ui/viewmodels/ReservationViewModelTest.kt`
+- `app/src/test/java/com/example/gaja_prueba1/ui/viewmodels/MyReservationsViewModelTest.kt`
 - `app/src/test/java/com/example/gaja_prueba1/ui/viewmodels/AdminReportsViewModelTest.kt`
 - `app/src/test/java/com/example/gaja_prueba1/ui/viewmodels/AdminReservationRulesViewModelTest.kt`
 
@@ -55,6 +62,6 @@ Desde la carpeta raíz del proyecto Android:
 
 ## Verificación
 
-La ejecución de `:app:testDebugUnitTest` terminó correctamente: **265 pruebas, 0 fallidas y 0 errores**.
+La ejecución de `:app:test` terminó correctamente: **287 pruebas en 40 grupos, 0 fallidas y 0 errores**.
 
-JaCoCo 0.8.12 imprime avisos al intentar instrumentar algunas clases internas de la JVM con versión de bytecode 69. Estos avisos no impidieron ejecutar las pruebas; el resultado de Gradle fue `BUILD SUCCESSFUL`.
+JaCoCo 0.8.12 imprime avisos al intentar instrumentar algunas clases internas de la JVM con versión de bytecode 69 al usar Java 25. Estos avisos no impidieron ejecutar las pruebas; el resultado de Gradle fue `BUILD SUCCESSFUL`.

@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import retrofit2.HttpException
 
 
 data class ReservationUiState(
@@ -281,11 +282,18 @@ class ReservationViewModel @JvmOverloads constructor(
             try {
                 repository.crearReserva(request)
                 _uiState.update { it.copy(isSaving = false, saved = true) }
-            } catch (_: Exception) {
+            } catch (exception: Exception) {
+                val message = when (exception) {
+                    is HttpException -> when (exception.code()) {
+                        409 -> "Ese horario acaba de ocuparse o fue bloqueado. Actualiza la selección e inténtalo de nuevo."
+                        else -> "No se pudo guardar la reserva. Inténtalo otra vez."
+                    }
+                    else -> "No se pudo guardar la reserva. Revisa tu conexión e inténtalo otra vez."
+                }
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        saveError = "No se pudo guardar la reserva. Revisa tu conexión e inténtalo otra vez."
+                        saveError = message
                     )
                 }
             }

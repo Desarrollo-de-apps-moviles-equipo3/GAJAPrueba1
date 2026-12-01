@@ -63,13 +63,15 @@ private class SlotStyle(val background: Color, val content: Color, val symbol: S
 
 private fun SlotStatus.style(): SlotStyle = when (this) {
     SlotStatus.Libre -> SlotStyle(EspaciosPalette.GreenSoft, EspaciosPalette.Green, "✓", "Libre")
-    SlotStatus.Reservado -> SlotStyle(EspaciosPalette.SkyCard, EspaciosPalette.Steel, "R", "Reservado")
+    SlotStatus.Reservado -> SlotStyle(EspaciosPalette.SkyCard, EspaciosPalette.Steel, "R", "Ocupado")
     SlotStatus.Bloqueado -> SlotStyle(EspaciosPalette.DangerSoft, EspaciosPalette.Danger, "✕", "Bloqueado")
     SlotStatus.Pasado -> SlotStyle(EspaciosPalette.Beige, EspaciosPalette.Slate, "–", "Pasado")
+    SlotStatus.TuReserva -> SlotStyle(EspaciosPalette.Navy, EspaciosPalette.White, "T", "Tu reserva")
 }
 
 @Composable
 fun CalendarScreen(
+    userEmail: String = "",
     onReserveClick: (Space) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = viewModel()
@@ -77,7 +79,10 @@ fun CalendarScreen(
     val state by viewModel.uiState.collectAsState()
 
     // Cada vez que se abre la pestaña se piden de nuevo los bloqueos, por si el admin bloqueó algo.
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(userEmail) {
+        viewModel.setUserEmail(userEmail)
+        viewModel.refresh()
+    }
 
     CalendarContent(
         state = state,
@@ -323,7 +328,7 @@ private fun WeekView(
                 )
                 days.forEach { day ->
                     val status = SpaceAvailability.slotStatus(
-                        space, day, slot, state.todayIso, state.blocks, state.reservations
+                        space, day, slot, state.todayIso, state.blocks, state.reservations, state.nowMillis
                     )
                     val style = status.style()
                     Box(
@@ -405,11 +410,17 @@ private fun MonthDayCell(
     modifier: Modifier = Modifier
 ) {
     val isPast = day < state.todayIso
-    val free = SpaceAvailability.freeCount(space, day, state.todayIso, state.blocks, state.reservations)
+    val statuses = SpaceAvailability.daySlots(
+        space, day, state.todayIso, state.blocks, state.reservations, state.nowMillis
+    ).map { it.second }
+    val free = statuses.count { it == SlotStatus.Libre }
     val style = when {
         isPast -> SlotStatus.Pasado.style()
-        free == 0 -> SlotStatus.Bloqueado.style()
-        else -> SlotStatus.Libre.style()
+        statuses.any { it == SlotStatus.TuReserva } -> SlotStatus.TuReserva.style()
+        free > 0 -> SlotStatus.Libre.style()
+        statuses.any { it == SlotStatus.Reservado } -> SlotStatus.Reservado.style()
+        statuses.any { it == SlotStatus.Bloqueado } -> SlotStatus.Bloqueado.style()
+        else -> SlotStatus.Pasado.style()
     }
     Column(
         modifier = modifier
@@ -431,7 +442,11 @@ private fun MonthDayCell(
             color = if (day == state.todayIso) EspaciosPalette.Orange else style.content
         )
         if (!isPast) {
-            Text(text = "$free/${ReservationValidator.SLOTS.size}", fontSize = 10.sp, color = style.content)
+            Text(
+                text = if (statuses.any { it == SlotStatus.TuReserva }) "Tu reserva" else "$free/${ReservationValidator.SLOTS.size}",
+                fontSize = 10.sp,
+                color = style.content
+            )
         }
     }
 }
@@ -450,7 +465,7 @@ private fun DayDetail(day: String, space: Space, state: CalendarUiState, onEdit:
             fontWeight = FontWeight.SemiBold,
             color = EspaciosPalette.Navy
         )
-        SpaceAvailability.daySlots(space, day, state.todayIso, state.blocks, state.reservations)
+        SpaceAvailability.daySlots(space, day, state.todayIso, state.blocks, state.reservations, state.nowMillis)
             .forEach { (slot, status) ->
                 val style = status.style()
                 val reason = if (status == SlotStatus.Bloqueado) {
@@ -495,22 +510,29 @@ private fun Navigator(title: String, onPrevious: () -> Unit, onNext: () -> Unit)
 
 @Composable
 private fun Legend() {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        listOf(SlotStatus.Libre, SlotStatus.Reservado, SlotStatus.Bloqueado, SlotStatus.Pasado).forEach { status ->
-            val style = status.style()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(14.dp)
-                        .background(style.background, RoundedCornerShape(4.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(style.symbol, color = style.content, fontSize = 9.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        listOf(
+            SlotStatus.Libre,
+            SlotStatus.Reservado,
+            SlotStatus.Bloqueado,
+            SlotStatus.TuReserva,
+            SlotStatus.Pasado
+        ).chunked(3).forEach { rowStatuses ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                rowStatuses.forEach { status ->
+                    val style = status.style()
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .background(style.background, RoundedCornerShape(4.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(style.symbol, color = style.content, fontSize = 9.sp)
+                        }
+                        Text(style.label, fontSize = 11.sp, color = EspaciosPalette.Slate)
+                    }
                 }
-                Text(style.label, fontSize = 11.sp, color = EspaciosPalette.Slate)
             }
         }
     }

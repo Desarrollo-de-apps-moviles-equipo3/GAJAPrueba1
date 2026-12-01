@@ -7,6 +7,7 @@ import com.example.gaja_prueba1.data.remote.ReservaDto
 import com.example.gaja_prueba1.data.remote.AdminReservasApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.example.gaja_prueba1.validation.ReservationValidator
 
 /** Una solicitud de reserva tal como la ve el administrador. */
 data class AdminReservation(
@@ -123,5 +124,6 @@ object RejectionValidator {
 fun AdminReservation.conflictWith(others: List<AdminReservation>): AdminReservation? =
     others.firstOrNull {
         it.id != id && it.status == EstadoReserva.PENDIENTE &&
-                it.space == space && it.date == date && it.slot == slot
+                it.space == space && it.date == date &&
+                ReservationValidator.overlaps(it.slot, slot)
     }

@@ -169,6 +169,7 @@ fun MainShellScreen(
                         )
                     } else if (tab == BottomTab.Calendario) {
                         CalendarScreen(
+                            userEmail = userEmail,
                             onReserveClick = { space ->
                                 reservationSpace = space
                                 onReserveClick(space)

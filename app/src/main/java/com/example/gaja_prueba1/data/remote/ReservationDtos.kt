@@ -18,5 +18,7 @@ data class ReservationResponse(
     val estado: String,
     val creadaEn: String,
     val motivoRechazo: String? = null,
-    val ocultaParaUsuario: Boolean = false
+    val ocultaParaUsuario: Boolean = false,
+    val afectadaPorBloqueo: Boolean = false,
+    val motivoBloqueo: String? = null
 )

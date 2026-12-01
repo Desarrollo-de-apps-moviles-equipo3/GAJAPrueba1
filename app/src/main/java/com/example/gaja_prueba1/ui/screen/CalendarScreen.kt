@@ -169,12 +169,7 @@ fun CalendarContent(
                         color = EspaciosPalette.Slate
                     )
                 } else {
-                    SelectedSpaceHeader(
-                        space = space,
-                        onReserveClick = onReserveClick.takeUnless {
-                            state.isLoadingAvailability || state.availabilityError != null
-                        }
-                    )
+                    SelectedSpaceHeader(space = space, onReserveClick = onReserveClick)
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CalendarMode.entries.forEach { mode ->
@@ -186,11 +181,7 @@ fun CalendarContent(
                         }
                     }
 
-                    if (state.isLoadingAvailability) {
-                        ServiceLoading("Consultando horarios ocupados…")
-                    } else if (state.availabilityError != null) {
-                        ErrorRow(state.availabilityError, onRetry)
-                    } else if (state.mode == CalendarMode.Semana) {
+                    if (state.mode == CalendarMode.Semana) {
                         WeekView(
                             space = space,
                             state = state,

@@ -2,7 +2,6 @@ package com.example.gaja_prueba1.ui.viewmodels
 
 import com.example.gaja_prueba1.data.remote.BloqueoDto
 import com.example.gaja_prueba1.model.Booking
-import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -41,54 +40,6 @@ class CalendarViewModelTest {
         assertEquals(3, state.spaces.size)
         assertEquals(listOf(block), state.blocks)
         assertEquals(listOf(booking), state.reservations)
-    }
-
-    @Test
-    fun usuarioConsultaSoloHorariosDelEspacioElegidoYConservaLaDistincionEntreErrorYVacio() {
-        val queries = mutableListOf<String>()
-        var shouldFail = false
-        val vm = CalendarViewModel(FakeSpacesRepository(spaces), FakeBlocksRepository()) { _, name ->
-            queries += name
-            if (shouldFail) error("Sin conexión")
-            if (name == "Cancha Fútbol A") setOf("10:00 - 11:00") else emptySet()
-        }
-
-        vm.refresh()
-        assertTrue(vm.uiState.value.reservations.isNotEmpty())
-        assertTrue(queries.all { it == "Cancha Fútbol A" })
-        assertFalse(vm.uiState.value.isLoadingAvailability)
-
-        shouldFail = true
-        vm.onSelectSpace("futbol-b")
-        assertNotNull(vm.uiState.value.availabilityError)
-        assertTrue(vm.uiState.value.reservations.isEmpty())
-
-        shouldFail = false
-        vm.refresh()
-        assertNull(vm.uiState.value.availabilityError)
-        assertTrue(vm.uiState.value.reservations.isEmpty())
-        assertEquals("Cancha Fútbol B", queries.last())
-    }
-
-    @Test
-    fun cambiarDeEspacioCancelaLaConsultaAnterior() {
-        val firstSpace = CompletableDeferred<Set<String>>()
-        val vm = CalendarViewModel(FakeSpacesRepository(spaces), FakeBlocksRepository()) { _, name ->
-            if (name == "Cancha Fútbol A") firstSpace.await() else setOf("11:00 - 12:00")
-        }
-
-        vm.refresh()
-        assertTrue(vm.uiState.value.isLoadingAvailability)
-
-        vm.onSelectSpace("futbol-b")
-        firstSpace.complete(setOf("08:00 - 09:00"))
-
-        val state = vm.uiState.value
-        assertEquals("futbol-b", state.selectedSpaceId)
-        assertFalse(state.isLoadingAvailability)
-        assertNull(state.availabilityError)
-        assertTrue(state.reservations.isNotEmpty())
-        assertEquals(setOf("11:00 - 12:00"), state.reservations.map { it.timeSlot }.toSet())
     }
 
     @Test

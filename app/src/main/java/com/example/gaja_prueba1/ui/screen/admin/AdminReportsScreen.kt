@@ -40,12 +40,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.example.gaja_prueba1.model.ReportPeriod
 import com.example.gaja_prueba1.model.EstadoReserva
 import com.example.gaja_prueba1.model.UsageReportRow
 import com.example.gaja_prueba1.ui.components.GajaCard
 import com.example.gaja_prueba1.ui.viewmodels.AdminReportsViewModel
 import com.example.gaja_prueba1.ui.viewmodels.UsageReportType
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun AdminReportsScreen(
@@ -61,10 +64,10 @@ fun AdminReportsScreen(
     Box(modifier.fillMaxSize()) {
         val user = selectedUser
         if (user != null) {
-            val approved = state.reservations.count {
+            val approved = state.visibleReservations.count {
                 it.userEmail.equals(user, ignoreCase = true) && it.status == EstadoReserva.APROBADA
             }
-            val rejected = state.reservations.count {
+            val rejected = state.visibleReservations.count {
                 it.userEmail.equals(user, ignoreCase = true) && it.status == EstadoReserva.RECHAZADA
             }
             UserReportDetail(
@@ -77,6 +80,8 @@ fun AdminReportsScreen(
             ReportList(
                 state = state,
                 onTypeSelected = viewModel::selectType,
+                onPeriodSelected = viewModel::selectPeriod,
+                onDownload = viewModel::downloadPdf,
                 onUserSelected = { selectedUser = it },
                 onRetry = viewModel::load
             )
@@ -88,6 +93,8 @@ fun AdminReportsScreen(
 private fun ReportList(
     state: com.example.gaja_prueba1.ui.viewmodels.AdminReportsUiState,
     onTypeSelected: (UsageReportType) -> Unit,
+    onPeriodSelected: (ReportPeriod) -> Unit,
+    onDownload: () -> Unit,
     onUserSelected: (String) -> Unit,
     onRetry: () -> Unit
 ) {
@@ -112,6 +119,30 @@ private fun ReportList(
                     label = { Text(type.label) }
                 )
             }
+        }
+
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ReportPeriod.entries.forEach { period ->
+                FilterChip(
+                    selected = state.period == period,
+                    onClick = { onPeriodSelected(period) },
+                    label = { Text(period.label) }
+                )
+            }
+        }
+
+        OutlinedButton(
+            onClick = onDownload,
+            enabled = !state.isDownloading,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (state.isDownloading) "Descargando…" else state.downloadLabel)
+        }
+        state.message?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

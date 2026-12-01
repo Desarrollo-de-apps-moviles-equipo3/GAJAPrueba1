@@ -11,6 +11,7 @@ import com.example.gaja_prueba1.data.remote.RegistroRequestDto
 import com.example.gaja_prueba1.data.remote.SesionDto
 import com.example.gaja_prueba1.data.remote.UsuarioDto
 import com.example.gaja_prueba1.data.remote.UsuariosApi
+import com.example.gaja_prueba1.data.remote.AprobarDto
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.HttpException
@@ -101,9 +102,9 @@ class InMemoryUsuariosApi : UsuariosApi {
         check()
     }
 
-    override suspend fun aprobar(id: Long): UsuarioDto {
+    override suspend fun aprobar(id: Long, body: AprobarDto): UsuarioDto {
         check()
-        return replace(id) { it.copy(estado = "APROBADO") }
+        return replace(id) { it.copy(estado = "APROBADO", rol = body.rol) }
     }
 
     override suspend fun rechazar(id: Long, body: RechazoDto): UsuarioDto {

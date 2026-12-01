@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import com.example.gaja_prueba1.data.remote.DesactivarDto
+import com.example.gaja_prueba1.data.remote.AprobarDto
 
 /** Estado de un perfil. [label] es lo que se muestra en pantalla. */
 enum class EstadoPerfil(val label: String) {
@@ -79,7 +80,7 @@ interface UsuariosRepository {
 
     suspend fun updatePreferences(id: Long, preferences: NotificationPreferencesDto): Usuario
     suspend fun changePassword(id: Long, actual: String, nueva: String)
-    suspend fun approve(id: Long): Usuario
+    suspend fun approve(id: Long, rol: String): Usuario
     suspend fun reject(id: Long, motivo: String): Usuario
     suspend fun deactivate(id: Long, motivo: String): Usuario
     suspend fun activate(id: Long): Usuario
@@ -175,7 +176,8 @@ class RemoteUsuariosRepository(
     override suspend fun changePassword(id: Long, actual: String, nueva: String) =
         call { api.cambiarPassword(id, CambiarPasswordDto(actual, nueva)) }
 
-    override suspend fun approve(id: Long): Usuario = call { api.aprobar(id).toUsuario() }
+    override suspend fun approve(id: Long, rol: String): Usuario =
+        call { api.aprobar(id, AprobarDto(rol)).toUsuario() }
 
     override suspend fun reject(id: Long, motivo: String): Usuario =
         call { api.rechazar(id, RechazoDto(motivo.trim())).toUsuario() }

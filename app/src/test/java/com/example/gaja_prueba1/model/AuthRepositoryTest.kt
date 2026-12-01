@@ -11,6 +11,7 @@ import com.example.gaja_prueba1.data.remote.SesionDto
 import com.example.gaja_prueba1.data.remote.UsuarioDto
 import com.example.gaja_prueba1.data.remote.UsuariosApi
 import com.example.gaja_prueba1.data.remote.DesactivarDto
+import com.example.gaja_prueba1.data.remote.AprobarDto
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -49,7 +50,7 @@ class AuthRepositoryTest {
         override suspend fun actualizar(id: Long, body: ActualizarRequestDto): UsuarioDto = TODO()
         override suspend fun actualizarPreferencias(id: Long, body: NotificationPreferencesDto): UsuarioDto = TODO()
         override suspend fun cambiarPassword(id: Long, body: CambiarPasswordDto) = TODO()
-        override suspend fun aprobar(id: Long): UsuarioDto = TODO()
+        override suspend fun aprobar(id: Long, body: AprobarDto): UsuarioDto = TODO()
         override suspend fun rechazar(id: Long, body: RechazoDto): UsuarioDto = TODO()
         override suspend fun desactivar(id: Long, body: DesactivarDto): UsuarioDto = TODO()
         override suspend fun activar(id: Long): UsuarioDto = TODO()

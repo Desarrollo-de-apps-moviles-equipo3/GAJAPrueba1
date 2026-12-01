@@ -65,6 +65,8 @@ data class CambiarPasswordDto(val actual: String, val nueva: String)
 
 data class RechazoDto(val motivo: String)
 
+data class AprobarDto(val rol: String)
+
 data class DesactivarDto(val motivo: String)
 
 data class SesionDto(val id: Long, val fecha: String)
@@ -108,7 +110,7 @@ interface UsuariosApi {
     suspend fun cambiarPassword(@Path("id") id: Long, @Body body: CambiarPasswordDto)
 
     @PATCH("api/usuarios/{id}/aprobar")
-    suspend fun aprobar(@Path("id") id: Long): UsuarioDto
+    suspend fun aprobar(@Path("id") id: Long, @Body body: AprobarDto): UsuarioDto
 
     @PATCH("api/usuarios/{id}/rechazar")
     suspend fun rechazar(@Path("id") id: Long, @Body body: RechazoDto): UsuarioDto

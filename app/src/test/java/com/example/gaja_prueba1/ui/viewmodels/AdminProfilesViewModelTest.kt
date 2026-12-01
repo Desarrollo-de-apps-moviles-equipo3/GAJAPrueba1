@@ -80,7 +80,7 @@ class FakeUsuariosRepository(
         actionError?.let { throw UsuarioException(it) }
         passwordChanges.add(actual to nueva)
     }
-    override suspend fun approve(id: Long) = action(id) { it.copy(estado = EstadoPerfil.Aprobado) }
+    override suspend fun approve(id: Long, rol: String) = action(id) { it.copy(estado = EstadoPerfil.Aprobado, rol = rol) }
     override suspend fun reject(id: Long, motivo: String): Usuario {
         lastRejectReason = motivo
         return action(id) { it.copy(estado = EstadoPerfil.Rechazado, motivoRechazo = motivo) }

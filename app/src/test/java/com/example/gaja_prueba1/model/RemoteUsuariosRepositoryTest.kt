@@ -82,7 +82,7 @@ class RemoteUsuariosRepositoryTest {
     fun approve_deactivate_y_activate_cambian_el_estado() = runBlocking {
         val repo = RemoteUsuariosRepository(InMemoryUsuariosApi())
 
-        assertEquals(EstadoPerfil.Aprobado, repo.approve(2).estado)
+        assertEquals(EstadoPerfil.Aprobado, repo.approve(2, "Oficial").estado)
         assertEquals(EstadoPerfil.Desactivado, repo.deactivate(2, "Motivo de prueba").estado)
         assertEquals(EstadoPerfil.Aprobado, repo.activate(2).estado)
     }

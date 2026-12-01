@@ -128,11 +128,11 @@ class AdminProfilesViewModel(
 
     // ---------- Aprobar / activar ----------
 
-    fun onApprove(user: Usuario) = changeState(
+    fun onApprove(user: Usuario, rol: String = user.rol) = changeState(
         user = user,
         done = "Perfil aprobado",
         failed = "No pudimos aprobar el perfil"
-    ) { repository.approve(user.id) }
+    ) { repository.approve(user.id, rol) }
 
     fun onActivate(user: Usuario) = changeState(
         user = user,

@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.gaja_prueba1.model.EstadoPerfil
 import com.example.gaja_prueba1.model.Usuario
@@ -54,7 +56,7 @@ class AdminProfilesActions(
     val onMessageShown: () -> Unit,
     val onOpenDetail: (Usuario) -> Unit,
     val onCloseDetail: () -> Unit,
-    val onApprove: (Usuario) -> Unit,
+    val onApprove: (Usuario, String) -> Unit,
     val onActivate: (Usuario) -> Unit,
     val onRejectRequested: (Usuario) -> Unit,
     val onRejectReasonChange: (String) -> Unit,
@@ -338,7 +340,19 @@ private fun ProfileDetail(user: Usuario, actions: AdminProfilesActions) {
 
         when (user.estado) {
             EstadoPerfil.Pendiente -> {
-                GajaButton(text = "Aprobar perfil", onClick = { actions.onApprove(user) })
+                var selectedRole by remember(user.id) {
+                    mutableStateOf(if (user.rol in USER_ROLES) user.rol else USER_ROLES.first())
+                }
+                GajaSelector(
+                    options = USER_ROLES,
+                    selectedIndex = USER_ROLES.indexOf(selectedRole),
+                    onSelect = { selectedRole = USER_ROLES[it] },
+                    label = "Rol que se asignará"
+                )
+                GajaButton(
+                    text = "Aprobar perfil",
+                    onClick = { actions.onApprove(user, selectedRole) }
+                )
                 TextButton(
                     onClick = { actions.onRejectRequested(user) },
                     modifier = Modifier.fillMaxWidth()

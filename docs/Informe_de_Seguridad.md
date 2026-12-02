@@ -22,7 +22,8 @@ Este informe resume los controles de seguridad de la app GAJA y de sus tres micr
 | Validación de entradas | Largos máximos, formato de correo y rangos; las entradas inválidas devuelven 400 | Los 3 servicios |
 | Errores sin detalles internos | Un error no previsto responde 500 con un mensaje genérico, sin textos de excepción, rutas ni datos de conexión | Los 3 servicios |
 | Consultas a la base | Todas usan Spring Data JPA (métodos derivados); no hay SQL armado con texto del usuario ni `@Query` | Los 3 servicios |
-| Secretos | Claves de Supabase, del token y del correo en variables de entorno de Render; ninguna en el repositorio | Los 3 servicios |
+| Secretos | Claves de Supabase, del token y del correo en variables de entorno de Render; ninguna en el repositorio ni en su historial (revisado commit por commit en los dos repositorios). Los `.env.example` solo tienen valores de ejemplo | Los 3 servicios |
+| CORS acotado | Cada servicio define `CorsConfig`: los orígenes web permitidos salen de la variable `CORS_ALLOWED_ORIGINS`. Sin esa variable (estado actual en Render) no se permite ningún origen web. La app Android no usa CORS | Los 3 servicios |
 | App Android | Token guardado cifrado (AES-GCM con llave del Android Keystore), sin tráfico http, sin URLs con correos en los registros del sistema y R8 en el APK de release | App |
 
 ## 3. Pruebas de abuso
@@ -113,5 +114,6 @@ Las pruebas de abuso de la sección 3 forman parte de esas pruebas y todas pasar
 
 - Las pruebas de inyección SQL están en `usuarios-service`. En espacios y reservas la protección es que ninguna consulta se arma con texto del usuario; no tienen una prueba propia de inyección.
 - El límite de intentos aplica al login y a la recuperación de contraseña. Los demás endpoints no tienen límite de peticiones por usuario.
-- HTTPS lo entrega Render en las tres URL públicas; los servicios no manejan certificados propios.
+- HTTPS lo entrega Render en las tres URL públicas; los servicios no manejan certificados propios. La app ya no permite tráfico http.
+- El archivo de firma de la app (`gaja-release.jks`) estuvo subido al repositorio de la app entre el 25 y el 26 de noviembre y sigue en su historial, aunque ya no está en el código actual. Las contraseñas de firma nunca se subieron. Por eso el APK v1.1 se firma con un keystore nuevo, guardado fuera del repositorio, y el anterior no se usa.
 - La app Android se prueba a mano en un celular real; en el código de la app hay pruebas unitarias del manejo de sesión (`AuthSessionTest`).

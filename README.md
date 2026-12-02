@@ -73,7 +73,7 @@ La seguridad vive en los microservicios; la app solo guarda el token y lo envía
 - **Validación de entradas:** los datos inválidos devuelven 400 con un mensaje claro y sin detalles internos.
 - **Secretos:** las claves de Supabase, del token y del correo se entregan por variables de entorno en Render; no están en el repositorio ni en su historial (las claves anteriores se rotaron).
 - **Conexión:** los servicios responden solo por HTTPS y aceptan peticiones únicamente de los orígenes permitidos (CORS acotado).
-- **App Android:** la sesión se guarda en almacenamiento cifrado, la app no permite tráfico http (se quitó la dirección local), los registros del sistema no incluyen datos sensibles y el APK de release usa R8 (ofuscación y reducción de código).
+- **App Android:** la sesión se guarda en almacenamiento cifrado, la app no permite tráfico http (se quitó la dirección local), y los registros del sistema no incluyen datos sensibles.
 
 Las pruebas de seguridad están en los servicios (`SeguridadApiTest`, `SeguridadAvanzadaApiTest`, `AbusoApiTest`, `ErroresApiTest`). Cubren a un cadete llamando rutas de administrador, tokens ajenos o vencidos, IDs de otro usuario y entradas con inyección; todos los casos responden 401, 403 o 400. El resultado está en `docs/Informe_de_Seguridad.md`.
 

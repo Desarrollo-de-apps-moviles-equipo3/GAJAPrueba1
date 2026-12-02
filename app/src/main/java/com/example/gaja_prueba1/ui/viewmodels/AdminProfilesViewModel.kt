@@ -227,7 +227,7 @@ class AdminProfilesViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("GAJA_USUARIOS", "Falló el cambio de estado de ${user.email}", e)
+                android.util.Log.e("GAJA_USUARIOS", "Falló el cambio de estado del perfil ${user.id}", e)
                 _uiState.update { it.copy(message = (e as? UsuarioException)?.message ?: failed) }
             }
         }

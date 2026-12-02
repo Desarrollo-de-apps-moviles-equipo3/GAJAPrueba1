@@ -21,8 +21,8 @@ android {
         applicationId = "com.example.gaja_prueba1"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -45,7 +45,7 @@ android {
         release {
             if (keystoreProps.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
             optimization {
-                enable = false
+                enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
@@ -56,6 +56,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         // Los ViewModels llaman a android.util.Log: en tests de JVM devuelve valores por defecto en vez de fallar.

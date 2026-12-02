@@ -80,7 +80,6 @@ data class HomeUiState(
 }
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
-    // N3: los espacios vienen del microservicio. N2: el clima, de la API externa Open-Meteo.
     private val repository: SpacesRepository = RemoteSpacesRepository()
     private val categoriesRepository = RemoteCategoriesRepository()
     private val weatherRepository: WeatherRepository = RemoteWeatherRepository()
@@ -218,7 +217,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * N2: el clima es un extra. Si falla (sin conexión), el Inicio sigue funcionando
+     * Si falla la consulta del clima, el Inicio sigue funcionando
      * y solo muestra un aviso.
      */
     fun loadWeather(spaces: List<Space> = _uiState.value.allSpaces) {

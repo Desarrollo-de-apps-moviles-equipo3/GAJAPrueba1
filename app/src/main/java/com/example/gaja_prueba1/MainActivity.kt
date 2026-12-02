@@ -92,14 +92,12 @@ class MainActivity : ComponentActivity() {
         // El modo claro/oscuro se lee antes de dibujar para que la app no parpadee al abrir.
         ThemeSettings.init(SharedPrefsThemeStorage(applicationContext))
 
-        // Recupera el token guardado del último inicio de sesión.
         AuthSession.init(applicationContext)
         readPushIntent(intent)
 
         setContent {
             val dark = ThemeSettings.isDark
 
-            // Los íconos de la barra de estado y de navegación se ajustan al modo elegido.
             DisposableEffect(dark) {
                 val bars = if (dark) {
                     SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -124,7 +122,6 @@ class MainActivity : ComponentActivity() {
                 var showRegister by rememberSaveable { mutableStateOf(false) }
                 var recoveryEmail by rememberSaveable { mutableStateOf<String?>(null) }
 
-                // Comprueba si hay una sesión guardada.
                 LaunchedEffect(Unit) {
                     activeSession = try {
                         sessionRepository.currentSession()
@@ -151,7 +148,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Si un servicio rechaza el token (venció o es inválido), se vuelve al login.
                 LaunchedEffect(Unit) {
                     AuthSession.expired.collect {
                         ReservaPush.clear(applicationContext)

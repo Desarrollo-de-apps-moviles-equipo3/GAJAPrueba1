@@ -46,7 +46,6 @@ fun GajaCard(
     }
 }
 
-/** Tarjeta con un número grande y una etiqueta, como los contadores del Inicio. */
 @Composable
 fun GajaStatCard(
     value: String,

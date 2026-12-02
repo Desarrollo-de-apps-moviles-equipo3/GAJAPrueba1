@@ -114,7 +114,6 @@ fun CalendarContent(
     // Solo la agenda del admin lo usa: al tocar un día se abre su edición.
     onDayClick: ((String) -> Unit)? = null
 ) {
-    // Tirar hacia abajo vuelve a pedir espacios, bloqueos y reservas.
     PullToRefreshBox(
         isRefreshing = state.isRefreshing,
         onRefresh = onRetry,
@@ -274,7 +273,6 @@ private fun SelectedSpaceHeader(space: Space, onReserveClick: ((Space) -> Unit)?
     }
 }
 
-// ---------- Semana ----------
 
 @Composable
 private fun WeekView(
@@ -341,7 +339,6 @@ private fun WeekView(
 
 private val TIME_COLUMN_WIDTH = 44.dp
 
-// ---------- Mes ----------
 
 @Composable
 private fun MonthView(
@@ -484,7 +481,6 @@ private fun DayDetail(day: String, space: Space, state: CalendarUiState, onEdit:
     }
 }
 
-// ---------- Piezas compartidas ----------
 
 @Composable
 private fun Navigator(title: String, onPrevious: () -> Unit, onNext: () -> Unit) {

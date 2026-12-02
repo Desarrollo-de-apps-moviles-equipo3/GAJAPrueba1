@@ -58,7 +58,6 @@ fun ProfileFlow(
         }
     }
 
-    // Cada vez que se abre una pantalla se pide lo último al servicio.
     LaunchedEffect(destination, email) {
         when (destination) {
             ProfileDestination.Main -> {
@@ -89,7 +88,6 @@ fun ProfileFlow(
         if (profile != null) ReservaPush.updatePreferences(context, profile)
     }
 
-    // Al enviarse una solicitud, abrimos el seguimiento.
     LaunchedEffect(supportState.sentCode) {
         val code = supportState.sentCode
         if (code != null && destination == ProfileDestination.NewRequest) {

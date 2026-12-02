@@ -23,7 +23,6 @@ data class IncidenciaDto(
     val creadaEn: String = ""
 )
 
-/** Rutas de incidencias del microservicio de reservas (ya existen en reservas-service). */
 interface IncidenciasApi {
     @GET("api/incidencias/pendientes/count")
     suspend fun contarPendientes(): CantidadDto
@@ -34,11 +33,9 @@ interface IncidenciasApi {
     @GET("api/incidencias/usuario")
     suspend fun getPorUsuario(@Query("email") email: String): List<IncidenciaDto>
 
-    /** Lista incidencias para el panel de administración. */
     @GET("api/incidencias")
     suspend fun listarTodas(): List<IncidenciaDto>
 
-    /** Marca una incidencia como resuelta en el servidor. */
     @PATCH("api/incidencias/{id}/resolver")
     suspend fun resolver(@Path("id") id: Long): IncidenciaDto
 }

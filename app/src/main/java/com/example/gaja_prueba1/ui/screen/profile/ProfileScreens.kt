@@ -126,9 +126,6 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Datos personales
-// ---------------------------------------------------------------------------------------------
 
 class PersonalDataActions(
     val onBack: () -> Unit,
@@ -186,9 +183,6 @@ fun PersonalDataScreen(state: MyProfileUiState, actions: PersonalDataActions) {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Cambiar contraseña
-// ---------------------------------------------------------------------------------------------
 
 class ChangePasswordActions(
     val onBack: () -> Unit,
@@ -243,9 +237,6 @@ fun ChangePasswordScreen(state: MyProfileUiState, actions: ChangePasswordActions
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Notificaciones
-// ---------------------------------------------------------------------------------------------
 
 class NotificationsActions(
     val onBack: () -> Unit,
@@ -338,9 +329,6 @@ private fun SwitchRow(
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Ayuda y soporte
-// ---------------------------------------------------------------------------------------------
 
 private val faqs = listOf(
     "¿Con cuántos días de anticipación puedo reservar?" to
@@ -526,9 +514,6 @@ private fun RequestStatusChip(status: TicketStatus) {
     GajaStatusChip(text = status.label, tone = tone)
 }
 
-// ---------------------------------------------------------------------------------------------
-// Ayuda: nueva solicitud
-// ---------------------------------------------------------------------------------------------
 
 class NewRequestActions(
     val onBack: () -> Unit,

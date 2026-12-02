@@ -316,7 +316,6 @@ fun MyReservationsScreen(
             }
         }
 
-        // Tirar hacia abajo vuelve a pedir tus reservas.
         PullToRefreshBox(
             isRefreshing = state.isLoading && reservations.isNotEmpty(),
             onRefresh = { viewModel.loadReservations(email) },

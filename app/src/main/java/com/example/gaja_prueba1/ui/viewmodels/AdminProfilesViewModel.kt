@@ -111,7 +111,6 @@ class AdminProfilesViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Si falla, se queda lo que ya estaba en pantalla.
             }
         }
     }
@@ -120,13 +119,11 @@ class AdminProfilesViewModel(
 
     fun onMessageShown() = _uiState.update { it.copy(message = null) }
 
-    // ---------- Detalle ----------
 
     fun onOpenDetail(user: Usuario) = _uiState.update { it.copy(selectedId = user.id) }
 
     fun onCloseDetail() = _uiState.update { it.copy(selectedId = null) }
 
-    // ---------- Aprobar / activar ----------
 
     fun onApprove(user: Usuario, rol: String = user.rol) = changeState(
         user = user,
@@ -140,7 +137,6 @@ class AdminProfilesViewModel(
         failed = "No pudimos activar el perfil"
     ) { repository.activate(user.id) }
 
-    // ---------- Rechazar (pide motivo) ----------
 
     fun onRejectRequested(user: Usuario) = _uiState.update { it.copy(reject = RejectState(user)) }
 
@@ -183,7 +179,6 @@ class AdminProfilesViewModel(
         }
     }
 
-    // ---------- Desactivar (pide confirmación) ----------
 
     fun onDeactivateRequested(user: Usuario) = _uiState.update {
         it.copy(pendingDeactivate = user, deactivateReason = "", deactivateError = null)
@@ -233,7 +228,6 @@ class AdminProfilesViewModel(
         }
     }
 
-    // ---------- Crear usuario ----------
 
     fun onNewUser() = _uiState.update { it.copy(form = UserFormState()) }
 

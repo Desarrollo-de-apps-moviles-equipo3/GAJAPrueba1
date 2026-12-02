@@ -39,7 +39,6 @@ import com.example.gaja_prueba1.ui.theme.GAJAPrueba1Theme
 import com.example.gaja_prueba1.ui.viewmodels.ResetPasswordUiState
 import com.example.gaja_prueba1.ui.viewmodels.ResetPasswordViewModel
 
-/** Paso 2 de recuperar la contraseña: el código que llegó por correo y la contraseña nueva. */
 @Composable
 fun ResetPasswordScreen(
     onBack: () -> Unit,

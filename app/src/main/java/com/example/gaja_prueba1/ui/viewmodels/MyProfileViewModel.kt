@@ -143,7 +143,6 @@ class MyProfileViewModel(
     private fun Usuario.toPersonalForm() =
         PersonalDataForm(nombre = nombre, telefono = telefono, institucion = institucion)
 
-    // ---------- Datos personales ----------
 
     fun onNameChange(value: String) = updatePersonal { it.copy(nombre = value, nombreError = null) }
     fun onPhoneChange(value: String) = updatePersonal { it.copy(telefono = value, telefonoError = null) }
@@ -152,7 +151,6 @@ class MyProfileViewModel(
     private fun updatePersonal(change: (PersonalDataForm) -> PersonalDataForm) =
         _uiState.update { it.copy(personal = change(it.personal)) }
 
-    /** Vuelve a mostrar lo guardado (al salir de la pantalla sin guardar). */
     fun onDiscardPersonal() = _uiState.update { state ->
         if (state.personal.isSaving) state
         else state.copy(personal = state.user?.toPersonalForm() ?: PersonalDataForm())
@@ -192,7 +190,6 @@ class MyProfileViewModel(
         }
     }
 
-    // ---------- Cambiar contraseña ----------
 
     fun onCurrentPasswordChange(value: String) = updatePassword { it.copy(actual = value, actualError = null) }
     fun onNewPasswordChange(value: String) = updatePassword { it.copy(nueva = value, nuevaError = null) }
@@ -242,7 +239,6 @@ class MyProfileViewModel(
         }
     }
 
-    // ---------- Notificaciones ----------
 
     fun onReservationAlertsChange(enabled: Boolean) = editNotifications { it.copy(notifReservas = enabled) }
     fun onAlertsChange(enabled: Boolean) = editNotifications { it.copy(notifAlertas = enabled) }

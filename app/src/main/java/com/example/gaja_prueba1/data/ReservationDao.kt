@@ -26,7 +26,6 @@ interface ReservationDao {
     @Query("SELECT COUNT(*) FROM reservation WHERE date < :today")
     fun observePastCount(today: String): Flow<Int>
 
-    /** GoboActus */
 
     @Query("SELECT * FROM reservation WHERE date = :date")
     fun observeByDate(date: String): Flow<List<ReservationEntity>>

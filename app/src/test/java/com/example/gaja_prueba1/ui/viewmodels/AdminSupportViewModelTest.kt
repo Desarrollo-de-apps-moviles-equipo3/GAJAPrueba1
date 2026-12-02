@@ -44,7 +44,6 @@ class AdminSupportViewModelTest {
         message = "Mensaje", status = status
     )
 
-    // ---------- Filtro y detalle ----------
 
     @Test
     fun `al iniciar muestra solo las solicitudes nuevas`() {
@@ -98,7 +97,6 @@ class AdminSupportViewModelTest {
         assertEquals(500, vm.uiState.value.reply.length)
     }
 
-    // ---------- Responder y resolver ----------
 
     @Test
     fun `responder pasa la solicitud a en revision y guarda la respuesta`() {
@@ -168,7 +166,6 @@ class AdminSupportViewModelTest {
         assertEquals(before.filter, vm.uiState.value.filter)
     }
 
-    // ---------- Contacto visible ----------
 
     @Test
     fun `editar contacto copia el valor actual al borrador`() {
@@ -223,7 +220,6 @@ class AdminSupportViewModelTest {
         assertNull(vm.uiState.value.message)
     }
 
-    // ---------- Validador y resumen ----------
 
     @Test
     fun `ContactValidator valida correo, telefono y horario`() {

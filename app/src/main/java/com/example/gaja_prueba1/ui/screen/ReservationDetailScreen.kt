@@ -160,7 +160,6 @@ fun ReservationDetailScreen(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)) {
                 GajaButton(text = "Volver a mis reservas", onClick = onBack)
                 if (showCancel) {
-                    // Fuera de plazo el botón se ve apagado y no hace nada, como en el prototipo.
                     GajaButton(
                         text = "Cancelar reserva",
                         onClick = onCancel,
@@ -183,7 +182,7 @@ private fun DetailItem(icon: ImageVector, label: String, value: String) {
     }
 }
 
-/** Código visible de la reserva, con el formato del prototipo: RSV-2026-003. */
+/** Código que identifica la reserva en la interfaz, por ejemplo RSV-2026-003. */
 internal fun reservationCode(reservation: ReservationResponse): String =
     "RSV-%s-%03d".format(Locale.ROOT, reservation.fecha.take(4).ifBlank { "0000" }, reservation.id)
 

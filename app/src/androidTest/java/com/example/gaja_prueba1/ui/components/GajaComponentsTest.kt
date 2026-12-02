@@ -32,7 +32,6 @@ class GajaComponentsTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    // ---------- GajaButton ----------
 
     @Test
     fun boton_llama_a_onClick_al_tocarlo() {
@@ -69,7 +68,6 @@ class GajaComponentsTest {
         composeRule.onNode(hasClickAction()).assertIsNotEnabled()
     }
 
-    // ---------- GajaTextField ----------
 
     @Test
     fun campo_de_texto_muestra_lo_que_se_escribe() {
@@ -121,7 +119,6 @@ class GajaComponentsTest {
         composeRule.onNodeWithContentDescription("Mostrar contraseña").assertIsDisplayed()
     }
 
-    // ---------- GajaSelector ----------
 
     private val roles = listOf("Cadete", "Oficial", "Oficial de semana", "Institución externa")
 
@@ -157,7 +154,6 @@ class GajaComponentsTest {
         assertEquals(3, recibido)
     }
 
-    // ---------- Chips ----------
 
     @Test
     fun chip_de_estado_muestra_su_texto() {
@@ -182,7 +178,6 @@ class GajaComponentsTest {
         composeRule.onNodeWithText("Fútbol").assertIsSelected()
     }
 
-    // ---------- Tarjetas ----------
 
     @Test
     fun tarjeta_clicable_llama_a_onClick() {

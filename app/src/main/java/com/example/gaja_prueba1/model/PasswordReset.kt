@@ -12,7 +12,6 @@ import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import java.io.IOException
 
-/** Paso 1: pedir el código por correo. Usa el servicio de usuarios. */
 class RemoteAccessRecoveryRepository(
     private val api: SeguridadApi = ApiClient.create(ApiConfig.USUARIOS_URL, SeguridadApi::class.java)
 ) : AccessRecoveryRepository {
@@ -67,7 +66,6 @@ interface PasswordResetRepository {
     suspend fun reset(email: String, code: String, newPassword: String): ResetPasswordResult
 }
 
-/** Paso 2: cambiar la contraseña con el código recibido. */
 class RemotePasswordResetRepository(
     private val api: SeguridadApi = ApiClient.create(ApiConfig.USUARIOS_URL, SeguridadApi::class.java)
 ) : PasswordResetRepository {

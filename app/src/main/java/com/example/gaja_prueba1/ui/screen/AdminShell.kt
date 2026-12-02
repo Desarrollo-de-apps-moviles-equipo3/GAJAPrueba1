@@ -25,7 +25,6 @@ import com.example.gaja_prueba1.ui.theme.LightPalette
 import com.example.gaja_prueba1.ui.viewmodels.AdminReservationsViewModel
 import kotlinx.coroutines.launch
 
-/** Pestañas de la barra inferior del administrador (según el Figma). */
 enum class AdminTab(val label: String, val icon: ImageVector) {
     Inicio("Inicio", Icons.Filled.Home),
     Agenda("Agenda", Icons.Filled.DateRange),

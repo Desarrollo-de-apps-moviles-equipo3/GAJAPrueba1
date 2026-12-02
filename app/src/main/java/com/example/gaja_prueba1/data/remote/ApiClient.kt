@@ -47,7 +47,6 @@ object ApiClient {
             .build()
     }
 
-    /** Uso: val api = ApiClient.create(ApiConfig.ESPACIOS_URL, EspaciosApi::class.java) */
     fun <T> create(baseUrl: String, service: Class<T>): T =
         Retrofit.Builder()
             .baseUrl(baseUrl)

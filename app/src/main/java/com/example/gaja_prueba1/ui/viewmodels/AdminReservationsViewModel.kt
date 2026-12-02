@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Pestañas internas de la sección Reservas del administrador. */
 enum class ReservationsTab(val label: String, val status: EstadoReserva?) {
     Pendientes("Pendientes", EstadoReserva.PENDIENTE),
     Aprobadas("Aprobadas", EstadoReserva.APROBADA),
@@ -90,14 +89,12 @@ class AdminReservationsViewModel @JvmOverloads constructor(
 
     fun onTabSelected(tab: ReservationsTab) = _uiState.update { it.copy(tab = tab) }
 
-    // ---------- Detalle de solicitud ----------
 
     fun onOpenDetail(reservation: AdminReservation) =
         _uiState.update { it.copy(selected = reservation, rejectForm = null) }
 
     fun onCloseDetail() = _uiState.update { it.copy(selected = null, rejectForm = null) }
 
-    // ---------- Aprobar ----------
 
     fun onApprove() {
         val state = _uiState.value
@@ -117,7 +114,6 @@ class AdminReservationsViewModel @JvmOverloads constructor(
         }
     }
 
-    // ---------- Rechazar (con motivo) ----------
 
     fun onStartReject() = _uiState.update { it.copy(rejectForm = RejectFormState()) }
 

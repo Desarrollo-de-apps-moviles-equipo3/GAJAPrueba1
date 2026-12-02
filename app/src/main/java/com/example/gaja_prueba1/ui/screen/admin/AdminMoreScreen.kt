@@ -22,7 +22,6 @@ import com.example.gaja_prueba1.ui.theme.ThemeSettings
 
 data class AdminMenuEntry(val label: String, val icon: ImageVector)
 
-/** Destinos de "Más" (los mismos del menú lateral). */
 val adminMenuEntries = listOf(
     AdminMenuEntry("Espacios y categorías", Icons.Outlined.Apartment),
     AdminMenuEntry("Alertas", Icons.Outlined.NotificationsActive),

@@ -232,7 +232,6 @@ fun HomeContent(
                     )
                 )
             )
-            // Formas geométricas sutiles: aportan color sin competir con la foto.
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)

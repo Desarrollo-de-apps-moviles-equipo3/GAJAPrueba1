@@ -142,7 +142,6 @@ private fun LoginForm(
             modifier = Modifier.fillMaxWidth()
         )
 
-        // Animación entre el botón normal y el estado de carga.
         Crossfade(
             targetState = isLoading,
             label = "loginButtonLoading"
@@ -163,7 +162,6 @@ private fun LoginForm(
 
         SlowServiceNotice(isLoading)
 
-        // El mensaje de respuesta aparece y desaparece animadamente.
         AnimatedVisibility(
             visible = loginMessage.isNotEmpty(),
             enter = fadeIn(),

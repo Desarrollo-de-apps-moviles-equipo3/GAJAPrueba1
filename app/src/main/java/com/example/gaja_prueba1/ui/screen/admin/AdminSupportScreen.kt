@@ -75,7 +75,6 @@ private fun TicketStatus.tone() = when (this) {
     TicketStatus.RESUELTA -> GajaChipTone.Success
 }
 
-// ---------------- Lista ----------------
 
 @Composable
 private fun TicketList(state: AdminSupportUiState, vm: AdminSupportViewModel) {
@@ -154,7 +153,6 @@ private fun TicketList(state: AdminSupportUiState, vm: AdminSupportViewModel) {
     }
 }
 
-// ---------------- Detalle ----------------
 
 private val quickReplies = listOf("Revisaremos tu caso", "Ya está resuelto")
 
@@ -238,7 +236,6 @@ private fun TicketDetail(ticket: SupportTicket, state: AdminSupportUiState, vm: 
     }
 }
 
-// ---------------- Contacto visible ----------------
 
 @Composable
 private fun ContactEditor(state: AdminSupportUiState, vm: AdminSupportViewModel) {

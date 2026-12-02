@@ -206,7 +206,6 @@ private fun RoleChips(selected: String, onSelect: (String) -> Unit) {
     }
 }
 
-/** "Solicitud de perfil enviada": confirmación con el resumen de lo que se pidió. */
 @Composable
 fun ProfileRequestSentScreen(sent: SentProfile, onBackToLogin: () -> Unit) {
     Column(

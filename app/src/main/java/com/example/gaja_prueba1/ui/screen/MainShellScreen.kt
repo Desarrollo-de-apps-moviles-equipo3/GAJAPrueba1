@@ -192,11 +192,8 @@ fun MainShellScreen(
                     } else {
                         otherTabs(
                             tab,
-                            // Ir a Mis reservas
                             { selectedIndex = tabs.indexOf(BottomTab.Reservas) },
-                            // Volver a Inicio
                             { selectedIndex = tabs.indexOf(BottomTab.Inicio) },
-                            // Solicitar una reserva
                             { space ->
                                 reservationSpace = space
                                 onReserveClick(space)

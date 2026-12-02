@@ -6,7 +6,6 @@ import org.junit.Test
 
 class LoginValidatorTest {
 
-    // ---------- Correo ----------
 
     @Test
     fun correo_vacio_da_error_de_obligatorio() {
@@ -43,7 +42,6 @@ class LoginValidatorTest {
         assertNull(LoginValidator.validateEmail("  profe_exe@duoc.cl  "))
     }
 
-    // ---------- Contraseña ----------
 
     @Test
     fun clave_vacia_da_error_de_obligatoria() {

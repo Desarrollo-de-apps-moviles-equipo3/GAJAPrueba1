@@ -129,7 +129,6 @@ class AdminSupportViewModel(
 
     fun onMessageShown() = _uiState.update { it.copy(message = null) }
 
-    // ---- Detalle de la solicitud ----
     fun onReplyChange(value: String) = _uiState.update { it.copy(reply = value.take(500)) }
 
     fun onSendReply() {
@@ -175,7 +174,6 @@ class AdminSupportViewModel(
         }
     }
 
-    // ---- Contacto visible ----
     fun onEditContact() = _uiState.update {
         it.copy(editingContact = true, contactDraft = it.contact, contactError = null)
     }

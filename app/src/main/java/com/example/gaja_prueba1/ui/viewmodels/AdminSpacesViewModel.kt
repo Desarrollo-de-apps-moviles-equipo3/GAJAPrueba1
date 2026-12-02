@@ -84,7 +84,6 @@ class AdminSpacesViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Si falla, se queda lo que ya estaba en pantalla.
             }
         }
     }
@@ -95,13 +94,11 @@ class AdminSpacesViewModel(
         _uiState.update { it.copy(isLoading = false, spaces = spaces, categories = categories) }
     }
 
-    // ---------- Lista ----------
 
     fun onShowDisabled(show: Boolean) = _uiState.update { it.copy(showDisabled = show) }
 
     fun onMessageShown() = _uiState.update { it.copy(message = null) }
 
-    // ---------- Formulario (Nuevo espacio / Editar espacio) ----------
 
     fun onNewSpace() = _uiState.update { it.copy(form = SpaceFormState()) }
 
@@ -186,7 +183,6 @@ class AdminSpacesViewModel(
         }
     }
 
-    // ---------- Deshabilitar / habilitar ----------
 
     fun onDisableRequested(space: Space) = _uiState.update { it.copy(pendingDisable = space) }
     fun onDisableCancelled() = _uiState.update { it.copy(pendingDisable = null) }
@@ -214,7 +210,6 @@ class AdminSpacesViewModel(
         }
     }
 
-    // ---------- Eliminar ----------
 
     fun onDeleteRequested(space: Space) = _uiState.update {
         it.copy(pendingDelete = space, deleteReason = "", deleteError = null)

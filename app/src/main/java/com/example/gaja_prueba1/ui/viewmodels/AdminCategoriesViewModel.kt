@@ -62,7 +62,6 @@ class AdminCategoriesViewModel(
 
     fun onMessageShown() = _uiState.update { it.copy(message = null) }
 
-    // ---------- Formulario (Nueva categoría / Editar categoría) ----------
 
     fun onNewCategory() = _uiState.update { it.copy(form = CategoryFormState()) }
 
@@ -117,7 +116,6 @@ class AdminCategoriesViewModel(
         }
     }
 
-    // ---------- Eliminar ----------
 
     fun onDeleteRequested(category: Category) = _uiState.update { it.copy(pendingDelete = category) }
     fun onDeleteCancelled() = _uiState.update { it.copy(pendingDelete = null) }

@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.gaja_prueba1.ui.components.GajaFilterChip
 
-/** Pantalla del menú "Espacios y categorías": dos pestañas arriba que cambian entre ambas listas. */
 @Composable
 fun AdminSpacesAndCategoriesScreen(modifier: Modifier = Modifier) {
     var showCategories by rememberSaveable { mutableStateOf(false) }

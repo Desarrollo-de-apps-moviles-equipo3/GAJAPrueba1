@@ -84,7 +84,6 @@ class AdminHomeViewModelTest {
         assertEquals(summary, state.summary)
     }
 
-    // ---------- RemoteAdminHomeRepository ----------
 
     private fun reservation(id: Long, date: String = "2099-01-10", slot: String = "10:00 - 12:00") =
         AdminReservation(

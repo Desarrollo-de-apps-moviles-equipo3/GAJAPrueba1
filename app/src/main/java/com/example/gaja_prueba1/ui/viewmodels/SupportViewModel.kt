@@ -136,7 +136,6 @@ class SupportViewModel(
 
     fun onSentHandled() = _uiState.update { it.copy(sentCode = null) }
 
-    // ---------- Nueva solicitud ----------
 
     fun onNewRequest() = _uiState.update {
         if (it.form.isSaving) it else it.copy(form = NewRequestForm(), sentCode = null, message = null)

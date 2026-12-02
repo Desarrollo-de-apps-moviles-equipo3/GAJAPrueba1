@@ -63,12 +63,10 @@ fun AdminHomeScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
 
-    // Se recarga cada vez que se abre el Inicio.
     LaunchedEffect(Unit) { viewModel.load() }
 
     val summary = state.summary
 
-    // Tirar hacia abajo vuelve a pedir el resumen.
     PullToRefreshBox(
         isRefreshing = state.isLoading && summary != null,
         onRefresh = viewModel::load,
@@ -81,7 +79,6 @@ fun AdminHomeScreen(
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Saludo, campana y avatar
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(state.dateLabel, style = MaterialTheme.typography.bodySmall)
@@ -116,7 +113,6 @@ fun AdminHomeScreen(
             }
 
             summary != null -> {
-                // Contadores (2 x 2)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     GajaStatCard(
                         value = summary.pendingReservations.toString(),
@@ -143,7 +139,6 @@ fun AdminHomeScreen(
                     )
                 }
 
-                // Pendientes
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Pendientes",
@@ -163,7 +158,6 @@ fun AdminHomeScreen(
             }
         }
 
-        // Accesos rápidos
         Text(
             "Accesos rápidos",
             style = MaterialTheme.typography.titleMedium,

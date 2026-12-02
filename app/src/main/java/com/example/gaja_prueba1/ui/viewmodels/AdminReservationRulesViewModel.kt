@@ -85,6 +85,7 @@ class AdminReservationRulesViewModel @JvmOverloads constructor(
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
+                android.util.Log.e("GAJA_REGLAS", "No se pudo guardar las reglas", exception)
                 _uiState.update { it.copy(isSaving = false, error = "No pudimos guardar las reglas.") }
             }
         }

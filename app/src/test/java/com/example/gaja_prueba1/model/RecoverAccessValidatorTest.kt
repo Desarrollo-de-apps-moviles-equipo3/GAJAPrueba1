@@ -7,48 +7,25 @@ import org.junit.Test
 class RecoverAccessValidatorTest {
 
     @Test
-    fun vacio_pide_usuario_o_correo() {
-        assertEquals(
-            "Ingresa tu usuario o correo institucional",
-            RecoverAccessValidator.validate("")
-        )
+    fun vacio_o_solo_espacios_pide_correo() {
+        assertEquals("Ingresa tu correo institucional", RecoverAccessValidator.validate(""))
+        assertEquals("Ingresa tu correo institucional", RecoverAccessValidator.validate("   "))
     }
 
     @Test
-    fun solo_espacios_cuenta_como_vacio() {
-        assertEquals(
-            "Ingresa tu usuario o correo institucional",
-            RecoverAccessValidator.validate("   ")
-        )
+    fun exige_la_direccion_completa_sin_espacios_internos() {
+        for (email in listOf("juan perez", "juan@duoc", "galcala")) {
+            assertEquals("Ingresa un correo válido", RecoverAccessValidator.validate(email))
+        }
     }
 
     @Test
-    fun usuario_con_espacio_en_medio_es_invalido() {
-        assertEquals("No puede contener espacios", RecoverAccessValidator.validate("juan perez"))
+    fun valida_limite_del_servicio() {
+        assertEquals("Máximo 120 caracteres", RecoverAccessValidator.validate("a".repeat(121) + "@gaja.cl"))
     }
 
     @Test
-    fun usuario_de_2_caracteres_es_muy_corto() {
-        assertEquals("Debe tener al menos 3 caracteres", RecoverAccessValidator.validate("ab"))
-    }
-
-    @Test
-    fun usuario_de_3_caracteres_es_valido() {
-        assertNull(RecoverAccessValidator.validate("abc"))
-    }
-
-    @Test
-    fun correo_mal_formado_es_invalido() {
-        assertEquals("Correo no válido", RecoverAccessValidator.validate("juan@duoc"))
-    }
-
-    @Test
-    fun correo_valido_no_da_error() {
-        assertNull(RecoverAccessValidator.validate("galcala@duoc.cl"))
-    }
-
-    @Test
-    fun usuario_de_prueba_galcala_es_valido() {
-        assertNull(RecoverAccessValidator.validate("galcala"))
+    fun conserva_correos_validos_con_espacios_externos() {
+        assertNull(RecoverAccessValidator.validate("  galcala@duoc.cl  "))
     }
 }

@@ -45,6 +45,8 @@ data class DayEditorState(
 
 data class CalendarUiState(
     val isLoading: Boolean = true,
+    /** Recarga hecha al tirar hacia abajo, con datos ya en pantalla. */
+    val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
     val spaces: List<Space> = emptyList(),
     val blocks: List<BloqueoDto> = emptyList(),
@@ -87,7 +89,12 @@ open class CalendarViewModel(
         refreshJob?.cancel()
         val nowMillis = System.currentTimeMillis()
         _uiState.update {
-            it.copy(isLoading = it.spaces.isEmpty(), errorMessage = null, nowMillis = nowMillis)
+            it.copy(
+                isLoading = it.spaces.isEmpty(),
+                isRefreshing = it.spaces.isNotEmpty(),
+                errorMessage = null,
+                nowMillis = nowMillis
+            )
         }
         val requestState = _uiState.value
         val visibleDates = when (requestState.mode) {
@@ -124,6 +131,7 @@ open class CalendarViewModel(
                         ?.takeIf { id -> loaded.spaces.any { it.id == id && it.available } }
                     state.copy(
                         isLoading = false,
+                        isRefreshing = false,
                         spaces = loaded.spaces,
                         blocks = loaded.blocks,
                         reservations = allBookings,
@@ -135,7 +143,11 @@ open class CalendarViewModel(
             } catch (e: Exception) {
                 android.util.Log.e("GAJA_ESPACIOS", "No se pudo cargar el calendario", e)
                 _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "No pudimos cargar la disponibilidad. Inténtalo de nuevo.")
+                    it.copy(
+                        isLoading = false,
+                        isRefreshing = false,
+                        errorMessage = "No pudimos cargar la disponibilidad. Inténtalo de nuevo."
+                    )
                 }
             }
         }

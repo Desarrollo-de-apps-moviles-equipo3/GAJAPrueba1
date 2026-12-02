@@ -2,6 +2,10 @@ package com.example.gaja_prueba1.ui.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.gaja_prueba1.data.remote.NotificationPreferencesDto
+import com.example.gaja_prueba1.data.remote.ReservationResponse
+import com.example.gaja_prueba1.model.ProfileActivity
+import com.example.gaja_prueba1.model.RemoteReservationsRepository
 import com.example.gaja_prueba1.model.RemoteUsuariosRepository
 import com.example.gaja_prueba1.model.Usuario
 import com.example.gaja_prueba1.model.UsuarioException
@@ -9,6 +13,7 @@ import com.example.gaja_prueba1.model.UsuariosRepository
 import com.example.gaja_prueba1.validation.ProfileValidator
 import com.example.gaja_prueba1.validation.UserValidator
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,8 +47,21 @@ data class MyProfileUiState(
     val user: Usuario? = null,
     val personal: PersonalDataForm = PersonalDataForm(),
     val password: PasswordForm = PasswordForm(),
+    val notifications: NotificationPreferencesDto = NotificationPreferencesDto(),
     val isSavingNotifications: Boolean = false,
     val message: String? = null
+) {
+    val hasNotificationChanges: Boolean
+        get() = user != null && notifications != user.toNotificationPreferences()
+}
+
+private fun Usuario.toNotificationPreferences() =
+    NotificationPreferencesDto(notifReservas, notifAlertas, notifCorreo, notifRecordatorios)
+
+data class ProfileActivityUiState(
+    val isLoading: Boolean = true,
+    val data: ProfileActivity? = null,
+    val error: String? = null
 )
 
 /**
@@ -51,33 +69,46 @@ data class MyProfileUiState(
  * Todo se guarda en el servicio de usuarios, así que sigue ahí después de cerrar la app.
  */
 class MyProfileViewModel(
-    private val repository: UsuariosRepository = RemoteUsuariosRepository()
+    private val repository: UsuariosRepository = RemoteUsuariosRepository(),
+    private val reservations: suspend (String) -> List<ReservationResponse> =
+        RemoteReservationsRepository()::listarPorUsuario
 ) : ViewModel() {
+
+    private var profileLoad: Job? = null
+    private var activityLoad: Job? = null
+
+    private val _activity = MutableStateFlow(ProfileActivityUiState())
+    val activity: StateFlow<ProfileActivityUiState> = _activity.asStateFlow()
 
     private val _uiState = MutableStateFlow(MyProfileUiState())
     val uiState: StateFlow<MyProfileUiState> = _uiState.asStateFlow()
 
     /** Busca el perfil con el correo de la sesión. La pantalla lo llama cada vez que se abre. */
     fun load(email: String) {
-        viewModelScope.launch {
-            _uiState.update { state ->
-                // El ViewModel sobrevive al cierre de sesión: si entra otra persona, no mostramos los datos de la anterior.
-                val fresh = if (state.user != null && !state.user.email.equals(email.trim(), ignoreCase = true)) {
-                    MyProfileUiState()
-                } else {
-                    state
-                }
-                fresh.copy(isLoading = fresh.user == null, errorMessage = null)
-            }
+        val current = _uiState.value
+        if (current.user?.email.equals(email.trim(), ignoreCase = true) &&
+            (current.personal.isSaving || current.password.isSaving || current.isSavingNotifications)
+        ) return
+
+        profileLoad?.cancel()
+        _uiState.update { state ->
+            val fresh = if (state.user?.email.equals(email.trim(), ignoreCase = true)) state else MyProfileUiState()
+            fresh.copy(isLoading = true, errorMessage = null)
+        }
+        profileLoad = viewModelScope.launch {
             try {
                 val user = repository.getByEmail(email)
                 _uiState.update {
-                    it.copy(isLoading = false, user = user, personal = user.toPersonalForm(), password = PasswordForm())
+                    it.copy(
+                        isLoading = false,
+                        user = user,
+                        personal = user.toPersonalForm(),
+                        notifications = user.toNotificationPreferences()
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("GAJA_USUARIOS", "No se pudo cargar el perfil", e)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -85,6 +116,24 @@ class MyProfileViewModel(
                             ?: "No pudimos cargar tu perfil. Inténtalo de nuevo."
                     )
                 }
+            }
+        }
+    }
+
+    fun loadActivity(email: String) {
+        activityLoad?.cancel()
+        _activity.value = ProfileActivityUiState()
+        activityLoad = viewModelScope.launch {
+            try {
+                val result = ProfileActivity.from(reservations(email.trim()))
+                _activity.value = ProfileActivityUiState(isLoading = false, data = result)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _activity.value = ProfileActivityUiState(
+                    isLoading = false,
+                    error = "No pudimos cargar tu actividad. Inténtalo de nuevo."
+                )
             }
         }
     }
@@ -105,7 +154,8 @@ class MyProfileViewModel(
 
     /** Vuelve a mostrar lo guardado (al salir de la pantalla sin guardar). */
     fun onDiscardPersonal() = _uiState.update { state ->
-        state.copy(personal = state.user?.toPersonalForm() ?: PersonalDataForm())
+        if (state.personal.isSaving) state
+        else state.copy(personal = state.user?.toPersonalForm() ?: PersonalDataForm())
     }
 
     fun onSavePersonal() {
@@ -152,7 +202,7 @@ class MyProfileViewModel(
     private fun updatePassword(change: (PasswordForm) -> PasswordForm) =
         _uiState.update { it.copy(password = change(it.password)) }
 
-    fun onClearPassword() = updatePassword { PasswordForm() }
+    fun onClearPassword() = updatePassword { PasswordForm(isSaving = it.isSaving) }
 
     fun onSavePassword() {
         val state = _uiState.value
@@ -178,8 +228,13 @@ class MyProfileViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: UsuarioException) {
-                // Lo más común: la contraseña actual no es correcta. Se marca en ese campo.
-                updatePassword { it.copy(isSaving = false, actualError = e.message) }
+                if (e.message == "La contraseña actual no es correcta") {
+                    updatePassword { it.copy(isSaving = false, actualError = e.message) }
+                } else {
+                    _uiState.update {
+                        it.copy(password = it.password.copy(isSaving = false), message = e.message)
+                    }
+                }
             } catch (e: Exception) {
                 updatePassword { it.copy(isSaving = false) }
                 _uiState.update { it.copy(message = "No pudimos cambiar la contraseña") }
@@ -189,23 +244,37 @@ class MyProfileViewModel(
 
     // ---------- Notificaciones ----------
 
-    fun onReservationAlertsChange(enabled: Boolean) = saveNotifications(reservas = enabled, alertas = null)
-    fun onAlertsChange(enabled: Boolean) = saveNotifications(reservas = null, alertas = enabled)
+    fun onReservationAlertsChange(enabled: Boolean) = editNotifications { it.copy(notifReservas = enabled) }
+    fun onAlertsChange(enabled: Boolean) = editNotifications { it.copy(notifAlertas = enabled) }
+    fun onEmailAlertsChange(enabled: Boolean) = editNotifications { it.copy(notifCorreo = enabled) }
+    fun onReminderAlertsChange(enabled: Boolean) = editNotifications { it.copy(notifRecordatorios = enabled) }
 
-    private fun saveNotifications(reservas: Boolean?, alertas: Boolean?) {
+    private fun editNotifications(edit: (NotificationPreferencesDto) -> NotificationPreferencesDto) {
+        _uiState.update { if (it.isSavingNotifications) it else it.copy(notifications = edit(it.notifications)) }
+    }
+
+    fun onDiscardNotifications() = _uiState.update { state ->
+        if (state.isSavingNotifications || state.user == null) state
+        else state.copy(notifications = state.user.toNotificationPreferences())
+    }
+
+    fun onSaveNotifications() {
         val state = _uiState.value
         val user = state.user ?: return
-        if (state.isSavingNotifications) return
+        if (state.isSavingNotifications || !state.hasNotificationChanges) return
 
         _uiState.update { it.copy(isSavingNotifications = true) }
         viewModelScope.launch {
             try {
-                // El servicio pide nombre en cada cambio: mandamos lo que ya está guardado.
-                val updated = repository.update(
-                    user.id, user.nombre, user.telefono, user.institucion,
-                    notifReservas = reservas, notifAlertas = alertas
-                )
-                _uiState.update { it.copy(user = updated, isSavingNotifications = false) }
+                val updated = repository.updatePreferences(user.id, state.notifications)
+                _uiState.update {
+                    it.copy(
+                        user = updated,
+                        notifications = updated.toNotificationPreferences(),
+                        isSavingNotifications = false,
+                        message = "Preferencias guardadas"
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -240,11 +240,11 @@ La contraseña de todos es `12345`. Cada correo entra con su propio rol.
 
 La carpeta `docs/` tiene:
 
-- **Manual de usuario** por rol, con capturas.
-- **Arquitectura** de la app y los microservicios.
-- **Base de datos:** modelo de tablas de los tres esquemas.
-- **Informe de seguridad:** controles aplicados y resultado de las pruebas de abuso.
-- **Descargar, instalar y probar** (APK v1.1, usuarios de prueba y servicios en Render).
+- **Manual de usuario** por rol, con capturas: `S4J8_Manual_de_usuario_GAJA.docx`.
+- **Arquitectura** de la app y los microservicios: `Arquitectura_GAJA.docx`.
+- **Base de datos:** modelo de tablas de los tres esquemas: `Base_de_datos_GAJA.docx`.
+- **Informe de seguridad:** controles aplicados y resultado de las pruebas de abuso: `Informe_de_Seguridad.md`.
+- **Descargar, instalar y probar** (APK v1.1, usuarios de prueba y servicios en Render): `Descargar_Instalar_y_Probar_GAJA_v1.1.docx`.
 - Una guía por cada entrega: incidencias y alertas, reportes y reglas, pruebas unitarias, historial de reservas, login y horarios flexibles, y modo oscuro.
 
 ## Metodología de trabajo

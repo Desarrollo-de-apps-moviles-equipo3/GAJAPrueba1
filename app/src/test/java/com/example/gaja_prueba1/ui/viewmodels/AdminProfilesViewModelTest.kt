@@ -1,5 +1,6 @@
 package com.example.gaja_prueba1.ui.viewmodels
 
+import com.example.gaja_prueba1.data.remote.NotificationPreferencesDto
 import com.example.gaja_prueba1.model.EstadoPerfil
 import com.example.gaja_prueba1.model.Sesion
 import com.example.gaja_prueba1.model.Usuario
@@ -64,18 +65,27 @@ class FakeUsuariosRepository(
         )
     }
 
+    override suspend fun updatePreferences(id: Long, preferences: NotificationPreferencesDto): Usuario = action(id) {
+        it.copy(
+            notifReservas = preferences.notifReservas,
+            notifAlertas = preferences.notifAlertas,
+            notifCorreo = preferences.notifCorreo,
+            notifRecordatorios = preferences.notifRecordatorios
+        )
+    }
+
     val passwordChanges = mutableListOf<Pair<String, String>>()
 
     override suspend fun changePassword(id: Long, actual: String, nueva: String) {
         actionError?.let { throw UsuarioException(it) }
         passwordChanges.add(actual to nueva)
     }
-    override suspend fun approve(id: Long) = action(id) { it.copy(estado = EstadoPerfil.Aprobado) }
+    override suspend fun approve(id: Long, rol: String) = action(id) { it.copy(estado = EstadoPerfil.Aprobado, rol = rol) }
     override suspend fun reject(id: Long, motivo: String): Usuario {
         lastRejectReason = motivo
         return action(id) { it.copy(estado = EstadoPerfil.Rechazado, motivoRechazo = motivo) }
     }
-    override suspend fun deactivate(id: Long) = action(id) { it.copy(estado = EstadoPerfil.Desactivado) }
+    override suspend fun deactivate(id: Long, motivo: String) = action(id) { it.copy(estado = EstadoPerfil.Desactivado) }
     override suspend fun activate(id: Long) = action(id) { it.copy(estado = EstadoPerfil.Aprobado) }
     override suspend fun sessions(id: Long): List<Sesion> = emptyList()
 }
@@ -223,6 +233,7 @@ class AdminProfilesViewModelTest {
         vm.onDeactivateRequested(ana)
         assertEquals(ana, vm.uiState.value.pendingDeactivate)
 
+        vm.onDeactivateReasonChange("Baja temporal")
         vm.onDeactivateConfirmed()
         val state = vm.uiState.value
         assertNull(state.pendingDeactivate)

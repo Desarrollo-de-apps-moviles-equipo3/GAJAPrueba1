@@ -2,13 +2,16 @@ package com.example.gaja_prueba1.model
 
 import com.example.gaja_prueba1.data.remote.ActualizarRequestDto
 import com.example.gaja_prueba1.data.remote.CambiarPasswordDto
+import com.example.gaja_prueba1.data.remote.DesactivarDto
 import com.example.gaja_prueba1.data.remote.LoginRequestDto
 import com.example.gaja_prueba1.data.remote.LoginResponseDto
+import com.example.gaja_prueba1.data.remote.NotificationPreferencesDto
 import com.example.gaja_prueba1.data.remote.RechazoDto
 import com.example.gaja_prueba1.data.remote.RegistroRequestDto
 import com.example.gaja_prueba1.data.remote.SesionDto
 import com.example.gaja_prueba1.data.remote.UsuarioDto
 import com.example.gaja_prueba1.data.remote.UsuariosApi
+import com.example.gaja_prueba1.data.remote.AprobarDto
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.HttpException
@@ -83,13 +86,25 @@ class InMemoryUsuariosApi : UsuariosApi {
         return replace(id) { it.copy(nombre = body.nombre, telefono = body.telefono, institucion = body.institucion) }
     }
 
+    override suspend fun actualizarPreferencias(id: Long, body: NotificationPreferencesDto): UsuarioDto {
+        check()
+        return replace(id) {
+            it.copy(
+                notifReservas = body.notifReservas,
+                notifAlertas = body.notifAlertas,
+                notifCorreo = body.notifCorreo,
+                notifRecordatorios = body.notifRecordatorios
+            )
+        }
+    }
+
     override suspend fun cambiarPassword(id: Long, body: CambiarPasswordDto) {
         check()
     }
 
-    override suspend fun aprobar(id: Long): UsuarioDto {
+    override suspend fun aprobar(id: Long, body: AprobarDto): UsuarioDto {
         check()
-        return replace(id) { it.copy(estado = "APROBADO") }
+        return replace(id) { it.copy(estado = "APROBADO", rol = body.rol) }
     }
 
     override suspend fun rechazar(id: Long, body: RechazoDto): UsuarioDto {
@@ -98,7 +113,7 @@ class InMemoryUsuariosApi : UsuariosApi {
         return replace(id) { it.copy(estado = "RECHAZADO", motivoRechazo = body.motivo) }
     }
 
-    override suspend fun desactivar(id: Long): UsuarioDto {
+    override suspend fun desactivar(id: Long, body: DesactivarDto): UsuarioDto {
         check()
         return replace(id) { it.copy(estado = "DESACTIVADO") }
     }

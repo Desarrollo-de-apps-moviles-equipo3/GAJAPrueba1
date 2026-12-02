@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.gaja_prueba1.model.EstadoPerfil
 import com.example.gaja_prueba1.model.Usuario
@@ -54,7 +56,7 @@ class AdminProfilesActions(
     val onMessageShown: () -> Unit,
     val onOpenDetail: (Usuario) -> Unit,
     val onCloseDetail: () -> Unit,
-    val onApprove: (Usuario) -> Unit,
+    val onApprove: (Usuario, String) -> Unit,
     val onActivate: (Usuario) -> Unit,
     val onRejectRequested: (Usuario) -> Unit,
     val onRejectReasonChange: (String) -> Unit,
@@ -63,6 +65,7 @@ class AdminProfilesActions(
     val onDeactivateRequested: (Usuario) -> Unit,
     val onDeactivateCancelled: () -> Unit,
     val onDeactivateConfirmed: () -> Unit,
+    val onDeactivateReasonChange: (String) -> Unit,
     val onNewUser: () -> Unit,
     val onFormClose: () -> Unit,
     val onNameChange: (String) -> Unit,
@@ -95,6 +98,7 @@ fun AdminProfilesScreen(
         onRejectConfirmed = viewModel::onRejectConfirmed,
         onDeactivateRequested = viewModel::onDeactivateRequested,
         onDeactivateCancelled = viewModel::onDeactivateCancelled,
+        onDeactivateReasonChange = viewModel::onDeactivateReasonChange,
         onDeactivateConfirmed = viewModel::onDeactivateConfirmed,
         onNewUser = viewModel::onNewUser,
         onFormClose = viewModel::onFormClose,
@@ -174,7 +178,16 @@ fun AdminProfilesContent(
             onDismissRequest = actions.onDeactivateCancelled,
             title = { Text("¿Desactivar a ${user.nombre}?") },
             text = {
-                Text("No podrá iniciar sesión hasta que lo actives de nuevo. Sus reservas y datos se conservan.")
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("No podrá iniciar sesión hasta que lo actives de nuevo. Sus reservas y datos se conservan.")
+                    GajaTextField(
+                        value = state.deactivateReason,
+                        onValueChange = actions.onDeactivateReasonChange,
+                        label = "Motivo de la desactivación",
+                        errorText = state.deactivateError,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = actions.onDeactivateConfirmed) {
@@ -327,7 +340,19 @@ private fun ProfileDetail(user: Usuario, actions: AdminProfilesActions) {
 
         when (user.estado) {
             EstadoPerfil.Pendiente -> {
-                GajaButton(text = "Aprobar perfil", onClick = { actions.onApprove(user) })
+                var selectedRole by remember(user.id) {
+                    mutableStateOf(if (user.rol in USER_ROLES) user.rol else USER_ROLES.first())
+                }
+                GajaSelector(
+                    options = USER_ROLES,
+                    selectedIndex = USER_ROLES.indexOf(selectedRole),
+                    onSelect = { selectedRole = USER_ROLES[it] },
+                    label = "Rol que se asignará"
+                )
+                GajaButton(
+                    text = "Aprobar perfil",
+                    onClick = { actions.onApprove(user, selectedRole) }
+                )
                 TextButton(
                     onClick = { actions.onRejectRequested(user) },
                     modifier = Modifier.fillMaxWidth()

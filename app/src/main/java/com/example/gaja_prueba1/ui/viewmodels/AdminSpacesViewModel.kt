@@ -36,6 +36,8 @@ data class AdminSpacesUiState(
     val form: SpaceFormState? = null,
     val pendingDisable: Space? = null,
     val pendingDelete: Space? = null,
+    val deleteReason: String = "",
+    val deleteError: String? = null,
     val message: String? = null
 ) {
     val active: List<Space> get() = spaces.filter { it.available }
@@ -214,16 +216,32 @@ class AdminSpacesViewModel(
 
     // ---------- Eliminar ----------
 
-    fun onDeleteRequested(space: Space) = _uiState.update { it.copy(pendingDelete = space) }
-    fun onDeleteCancelled() = _uiState.update { it.copy(pendingDelete = null) }
+    fun onDeleteRequested(space: Space) = _uiState.update {
+        it.copy(pendingDelete = space, deleteReason = "", deleteError = null)
+    }
+
+    fun onDeleteCancelled() = _uiState.update {
+        it.copy(pendingDelete = null, deleteReason = "", deleteError = null)
+    }
+
+    fun onDeleteReasonChange(value: String) = _uiState.update {
+        it.copy(deleteReason = value.take(200), deleteError = null)
+    }
 
     fun onDeleteConfirmed() {
-        val space = _uiState.value.pendingDelete ?: return
+        val state = _uiState.value
+        val space = state.pendingDelete ?: return
+        val reason = state.deleteReason.trim()
+        if (reason.length < 5) {
+            _uiState.update { it.copy(deleteError = "Escribe un motivo de al menos 5 caracteres") }
+            return
+        }
         val repo = repository
-        _uiState.update { it.copy(pendingDelete = null) }
+        _uiState.update { it.copy(pendingDelete = null, deleteReason = "", deleteError = null) }
         viewModelScope.launch {
             try {
                 repo.delete(space.id)
+                android.util.Log.i("GAJA_ESPACIOS", "Espacio ${space.id} eliminado. Motivo: $reason")
                 refresh(repo)
                 _uiState.update { it.copy(message = "Espacio eliminado") }
             } catch (e: CancellationException) {

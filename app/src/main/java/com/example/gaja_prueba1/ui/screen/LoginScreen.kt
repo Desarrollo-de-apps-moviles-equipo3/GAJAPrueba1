@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.gaja_prueba1.ui.components.SlowServiceNotice
 import com.example.gaja_prueba1.ui.components.GajaButton
 import com.example.gaja_prueba1.ui.components.GajaTextField
 import com.example.gaja_prueba1.ui.theme.GAJAPrueba1Theme
@@ -160,6 +161,8 @@ private fun LoginForm(
             )
         }
 
+        SlowServiceNotice(isLoading)
+
         // El mensaje de respuesta aparece y desaparece animadamente.
         AnimatedVisibility(
             visible = loginMessage.isNotEmpty(),
@@ -186,7 +189,7 @@ private fun LoginForm(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onForgotPasswordClick() }
+                .clickable(enabled = !isLoading, onClick = onForgotPasswordClick)
         )
 
         Text(
@@ -196,7 +199,7 @@ private fun LoginForm(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onCreateProfileClick() }
+                .clickable(enabled = !isLoading, onClick = onCreateProfileClick)
         )
     }
 }

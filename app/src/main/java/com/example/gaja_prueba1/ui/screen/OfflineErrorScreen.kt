@@ -68,7 +68,7 @@ fun OfflineErrorScreen(
                     )
                 }
                 Text(
-                    text = "Sin conexión",
+                    text = "No pudimos cargar los datos",
                     modifier = Modifier.padding(top = 16.dp),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,

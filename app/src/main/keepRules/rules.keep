@@ -10,3 +10,10 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+# Gson convierte JSON a clases por reflexión: sin estas reglas R8 renombra los campos
+# y el APK de release recibe los datos vacíos.
+-keepattributes Signature, *Annotation*, InnerClasses, EnclosingMethod
+
+-keepclassmembers class com.example.gaja_prueba1.data.remote.** { <fields>; }
+-keepclassmembers class com.example.gaja_prueba1.model.** { <fields>; }
+-keepclassmembers enum com.example.gaja_prueba1.** { <fields>; }

@@ -24,13 +24,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.gaja_prueba1.ui.components.ServiceLoading
 import com.example.gaja_prueba1.model.SlotStatus
 import com.example.gaja_prueba1.model.Space
 import com.example.gaja_prueba1.model.SpaceAvailability
@@ -96,6 +98,7 @@ fun CalendarScreen(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarContent(
     state: CalendarUiState,
@@ -111,11 +114,18 @@ fun CalendarContent(
     // Solo la agenda del admin lo usa: al tocar un día se abre su edición.
     onDayClick: ((String) -> Unit)? = null
 ) {
-    Column(
+    // Tirar hacia abajo vuelve a pedir espacios, bloqueos y reservas.
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = onRetry,
         modifier = modifier
             .fillMaxSize()
             .background(EspaciosPalette.Cream)
             .statusBarsPadding()
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -141,18 +151,19 @@ fun CalendarContent(
         )
 
         when {
-            state.isLoading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            state.isLoading -> ServiceLoading("Cargando el calendario…")
 
-            state.bookable.isEmpty() && state.errorMessage != null -> ErrorRow(state.errorMessage, onRetry)
+            state.errorMessage != null && (onReserveClick != null || state.bookable.isEmpty()) ->
+                ErrorRow(state.errorMessage, onRetry)
+
+            state.bookable.isEmpty() -> Text("No hay espacios habilitados para reservar.", color = EspaciosPalette.Slate)
 
             else -> {
                 state.errorMessage?.let { ErrorRow(it, onRetry) }
                 SpaceChips(state = state, onSelectSpace = onSelectSpace)
 
                 val space = state.selectedSpace
-                if (space == null) {
+                if (space == null || state.results.none { it.id == space.id }) {
                     Text(
                         text = "Elige un espacio para ver su disponibilidad.",
                         color = EspaciosPalette.Slate
@@ -192,6 +203,7 @@ fun CalendarContent(
                 }
             }
         }
+    }
     }
 }
 

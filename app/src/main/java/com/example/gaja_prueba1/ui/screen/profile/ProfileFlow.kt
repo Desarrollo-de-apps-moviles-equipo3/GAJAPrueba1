@@ -14,7 +14,7 @@ import com.example.gaja_prueba1.ui.viewmodels.MyProfileViewModel
 import com.example.gaja_prueba1.ui.viewmodels.SupportViewModel
 
 /** Las pantallas a las que se llega desde la pestaña Perfil. */
-enum class ProfileDestination { Main, PersonalData, ChangePassword, Notifications, Help, NewRequest, Tracking }
+enum class ProfileDestination { Main, PersonalData, ChangePassword, Notifications, History, Help, NewRequest, Tracking }
 
 /**
  * Pestaña Perfil completa: el menú y las pantallas que cuelgan de él.
@@ -26,21 +26,32 @@ fun ProfileFlow(
     email: String,
     onMyReservations: () -> Unit,
     onLogout: () -> Unit,
-    profileViewModel: MyProfileViewModel = viewModel(),
-    supportViewModel: SupportViewModel = viewModel(),
+    profileViewModel: MyProfileViewModel = viewModel(key = "perfil:$email"),
+    supportViewModel: SupportViewModel = viewModel(key = "soporte:$email"),
     role: String = ""
 ) {
     var destination by rememberSaveable { mutableStateOf(ProfileDestination.Main) }
+    var trackingCode by rememberSaveable(email) { mutableStateOf<String?>(null) }
 
     val backToMenu = {
         profileViewModel.onDiscardPersonal()
         profileViewModel.onClearPassword()
+        profileViewModel.onDiscardNotifications()
         destination = ProfileDestination.Main
     }
-    val backToHelp = { destination = ProfileDestination.Help }
+    val backToHelp = {
+        trackingCode = null
+        destination = ProfileDestination.Help
+    }
+    val backFromTracking = {
+        if (trackingCode != null) trackingCode = null else backToHelp()
+    }
     BackHandler(enabled = destination != ProfileDestination.Main) {
         when (destination) {
-            ProfileDestination.NewRequest, ProfileDestination.Tracking -> backToHelp()
+            ProfileDestination.NewRequest -> {
+                if (!supportViewModel.uiState.value.form.isSaving) backToHelp()
+            }
+            ProfileDestination.Tracking -> backFromTracking()
             else -> backToMenu()
         }
     }
@@ -48,22 +59,34 @@ fun ProfileFlow(
     // Cada vez que se abre una pantalla se pide lo último al servicio.
     LaunchedEffect(destination, email) {
         when (destination) {
-            ProfileDestination.Main,
+            ProfileDestination.Main -> {
+                profileViewModel.load(email)
+                profileViewModel.loadActivity(email)
+            }
+
+            ProfileDestination.History -> {
+                if (profileViewModel.activity.value.data == null) profileViewModel.loadActivity(email)
+            }
             ProfileDestination.PersonalData,
             ProfileDestination.ChangePassword,
             ProfileDestination.Notifications -> profileViewModel.load(email)
 
+            ProfileDestination.Help -> supportViewModel.loadContact()
             ProfileDestination.Tracking -> supportViewModel.load(email)
+            ProfileDestination.NewRequest -> supportViewModel.loadReservations(email)
             else -> Unit
         }
     }
 
     val profileState by profileViewModel.uiState.collectAsState()
+    val activityState by profileViewModel.activity.collectAsState()
     val supportState by supportViewModel.uiState.collectAsState()
 
     // Al enviarse una solicitud, abrimos el seguimiento.
-    LaunchedEffect(supportState.sent) {
-        if (supportState.sent && destination == ProfileDestination.NewRequest) {
+    LaunchedEffect(supportState.sentCode) {
+        val code = supportState.sentCode
+        if (code != null && destination == ProfileDestination.NewRequest) {
+            trackingCode = code
             destination = ProfileDestination.Tracking
             supportViewModel.onSentHandled()
         }
@@ -81,7 +104,19 @@ fun ProfileFlow(
             onChangePassword = { destination = ProfileDestination.ChangePassword },
             onNotifications = { destination = ProfileDestination.Notifications },
             onHelp = { destination = ProfileDestination.Help },
-            onLogout = onLogout
+            onLogout = onLogout,
+            activity = activityState,
+            onRetryActivity = { profileViewModel.loadActivity(email) },
+            onHistory = { destination = ProfileDestination.History },
+            isLoadingProfile = profileState.isLoading && profileState.user == null,
+            profileError = profileState.errorMessage,
+            onRetryProfile = retryProfile
+        )
+
+        ProfileDestination.History -> ProfileHistoryScreen(
+            state = activityState,
+            onBack = backToMenu,
+            onRetry = { profileViewModel.loadActivity(email) }
         )
 
         ProfileDestination.PersonalData -> PersonalDataScreen(
@@ -117,11 +152,15 @@ fun ProfileFlow(
                 onRetry = retryProfile,
                 onMessageShown = profileViewModel::onMessageShown,
                 onReservationAlertsChange = profileViewModel::onReservationAlertsChange,
-                onAlertsChange = profileViewModel::onAlertsChange
+                onAlertsChange = profileViewModel::onAlertsChange,
+                onEmailAlertsChange = profileViewModel::onEmailAlertsChange,
+                onReminderAlertsChange = profileViewModel::onReminderAlertsChange,
+                onSave = profileViewModel::onSaveNotifications
             )
         )
 
         ProfileDestination.Help -> HelpScreen(
+            contact = supportState.contact,
             actions = HelpActions(
                 onBack = backToMenu,
                 onTracking = { destination = ProfileDestination.Tracking },
@@ -132,18 +171,35 @@ fun ProfileFlow(
             )
         )
 
-        ProfileDestination.Tracking -> RequestTrackingScreen(
-            state = supportState,
-            onBack = backToHelp,
-            onRetry = { supportViewModel.load(email) },
-            onMessageShown = supportViewModel::onMessageShown
-        )
+        ProfileDestination.Tracking -> {
+            val request = (supportState.requests + supportState.previousRequests).firstOrNull { it.code == trackingCode }
+            if (request == null) {
+                RequestTrackingScreen(
+                    state = supportState,
+                    onBack = backToHelp,
+                    onRetry = { supportViewModel.load(email) },
+                    onOpen = { trackingCode = it },
+                    onMessageShown = supportViewModel::onMessageShown
+                )
+            } else {
+                RequestTrackingDetail(
+                    request = request,
+                    state = supportState,
+                    onBack = backFromTracking,
+                    onRefresh = { supportViewModel.load(email) },
+                    onMessageShown = supportViewModel::onMessageShown
+                )
+            }
+        }
 
         ProfileDestination.NewRequest -> NewRequestScreen(
             state = supportState,
             actions = NewRequestActions(
-                onBack = backToHelp,
+                onBack = { if (!supportState.form.isSaving) backToHelp() },
                 onMessageShown = supportViewModel::onMessageShown,
+                onSubjectChange = supportViewModel::onSubjectChange,
+                onReservationChange = supportViewModel::onReservationChange,
+                onRetryReservations = { supportViewModel.loadReservations(email) },
                 onCategoryChange = supportViewModel::onCategoryChange,
                 onDescriptionChange = supportViewModel::onDescriptionChange,
                 onSend = { supportViewModel.onSend(email) }

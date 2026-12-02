@@ -4,16 +4,18 @@ import com.example.gaja_prueba1.data.remote.ActualizarRequestDto
 import com.example.gaja_prueba1.data.remote.CambiarPasswordDto
 import com.example.gaja_prueba1.data.remote.LoginRequestDto
 import com.example.gaja_prueba1.data.remote.LoginResponseDto
+import com.example.gaja_prueba1.data.remote.NotificationPreferencesDto
 import com.example.gaja_prueba1.data.remote.RechazoDto
 import com.example.gaja_prueba1.data.remote.RegistroRequestDto
 import com.example.gaja_prueba1.data.remote.SesionDto
 import com.example.gaja_prueba1.data.remote.UsuarioDto
 import com.example.gaja_prueba1.data.remote.UsuariosApi
+import com.example.gaja_prueba1.data.remote.DesactivarDto
+import com.example.gaja_prueba1.data.remote.AprobarDto
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
@@ -30,13 +32,14 @@ class AuthRepositoryTest {
     private class FakeUsuariosApi : UsuariosApi {
         var error: Exception? = null
         var lastLogin: LoginRequestDto? = null
+        var role = "Cadete"
         var calls = 0
 
         override suspend fun login(body: LoginRequestDto): LoginResponseDto {
             calls++
             lastLogin = body
             error?.let { throw it }
-            return LoginResponseDto(7, body.email, "Cadete de Prueba", "Cadete", "APROBADO", "token-abc")
+            return LoginResponseDto(7, body.email, "Persona de prueba", role, "APROBADO", "token-abc")
         }
 
         override suspend fun registrar(body: RegistroRequestDto): UsuarioDto = TODO()
@@ -45,10 +48,11 @@ class AuthRepositoryTest {
         override suspend fun getPorCorreo(email: String): UsuarioDto = TODO()
         override suspend fun getUsuario(id: Long): UsuarioDto = TODO()
         override suspend fun actualizar(id: Long, body: ActualizarRequestDto): UsuarioDto = TODO()
+        override suspend fun actualizarPreferencias(id: Long, body: NotificationPreferencesDto): UsuarioDto = TODO()
         override suspend fun cambiarPassword(id: Long, body: CambiarPasswordDto) = TODO()
-        override suspend fun aprobar(id: Long): UsuarioDto = TODO()
+        override suspend fun aprobar(id: Long, body: AprobarDto): UsuarioDto = TODO()
         override suspend fun rechazar(id: Long, body: RechazoDto): UsuarioDto = TODO()
-        override suspend fun desactivar(id: Long): UsuarioDto = TODO()
+        override suspend fun desactivar(id: Long, body: DesactivarDto): UsuarioDto = TODO()
         override suspend fun activar(id: Long): UsuarioDto = TODO()
         override suspend fun getSesiones(id: Long): List<SesionDto> = TODO()
         override suspend fun eliminar(id: Long) = TODO()
@@ -66,10 +70,10 @@ class AuthRepositoryTest {
 
     @Test
     fun el_rol_de_la_cuenta_se_recibe_del_servicio() = runBlocking {
-        val api = FakeUsuariosApi()
+        val api = FakeUsuariosApi().apply { role = "Administrador" }
         val result = AuthRepository(api).loginUser("profe_exe@duoc.cl", "12345")
 
-        assertEquals(LoginResult.Success("token-abc", "profe_exe@duoc.cl", "Cadete"), result)
+        assertEquals(LoginResult.Success("token-abc", "profe_exe@duoc.cl", "Administrador"), result)
         assertEquals(1, api.calls)
     }
 
@@ -95,6 +99,24 @@ class AuthRepositoryTest {
             "Tu perfil fue rechazado: Los datos no coinciden",
             (result as LoginResult.Error).exception.message
         )
+    }
+
+    @Test
+    fun muestra_los_mensajes_de_perfil_pendiente_desactivado_y_bloqueado() = runBlocking {
+        val responses = listOf(
+            403 to "Tu perfil está pendiente de aprobación",
+            403 to "Tu perfil está desactivado. Contacta al administrador",
+            429 to "Demasiados intentos fallidos. Intenta de nuevo en 15 minuto(s)"
+        )
+        val api = FakeUsuariosApi()
+        val repository = AuthRepository(api)
+
+        for ((code, message) in responses) {
+            api.error = httpError(code, """{"error":"$message"}""")
+            val result = repository.loginUser("persona@gaja.cl", "12345")
+
+            assertEquals(message, (result as LoginResult.Error).exception.message)
+        }
     }
 
     @Test

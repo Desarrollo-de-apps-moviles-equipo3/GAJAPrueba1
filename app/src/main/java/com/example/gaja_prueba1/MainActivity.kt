@@ -1,10 +1,12 @@
 package com.example.gaja_prueba1
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -22,12 +24,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import com.example.gaja_prueba1.data.AppDatabase
 import com.example.gaja_prueba1.data.SessionEntity
+import com.example.gaja_prueba1.data.remote.AuthSession
+import com.example.gaja_prueba1.model.SessionRemote
+import com.example.gaja_prueba1.ui.screen.ResetPasswordScreen
 import com.example.gaja_prueba1.model.SessionRepository
 import com.example.gaja_prueba1.ui.screen.BottomTab
 import com.example.gaja_prueba1.ui.screen.ComingSoonScreen
@@ -44,8 +50,11 @@ import kotlinx.coroutines.launch
 import com.example.gaja_prueba1.ui.screen.RecoverAccessScreen
 import com.example.gaja_prueba1.ui.screen.RegisterProfileScreen
 import com.example.gaja_prueba1.ui.screen.AdminShell
+import com.example.gaja_prueba1.ui.viewmodels.RecoverAccessViewModel
 
 class MainActivity : ComponentActivity() {
+
+    private val recoveryViewModel: RecoverAccessViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,6 +71,9 @@ class MainActivity : ComponentActivity() {
 
         // El modo claro/oscuro se lee antes de dibujar para que la app no parpadee al abrir.
         ThemeSettings.init(SharedPrefsThemeStorage(applicationContext))
+
+        // Recupera el token guardado del último inicio de sesión.
+        AuthSession.init(applicationContext)
 
         setContent {
             val dark = ThemeSettings.isDark
@@ -87,13 +99,9 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(true)
                 }
 
-                var showRecover by remember {
-                    mutableStateOf(false)
-                }
-
-                var showRegister by remember {
-                    mutableStateOf(false)
-                }
+                var showRecover by rememberSaveable { mutableStateOf(false) }
+                var showRegister by rememberSaveable { mutableStateOf(false) }
+                var recoveryEmail by rememberSaveable { mutableStateOf<String?>(null) }
 
                 // Comprueba si hay una sesión guardada.
                 LaunchedEffect(Unit) {
@@ -103,7 +111,40 @@ class MainActivity : ComponentActivity() {
                         null
                     }
 
+                    // Una sesión guardada sin token (de antes de la seguridad) ya no sirve: hay que entrar de nuevo.
+                    if (activeSession != null && AuthSession.token() == null) {
+                        try {
+                            sessionRepository.closeSession()
+                        } catch (exception: Exception) {
+                            android.util.Log.e("GAJA_SESSION", "Error al cerrar la sesión", exception)
+                        }
+                        activeSession = null
+                    }
+
                     isCheckingSession = false
+
+                    // Con la sesión vigente, se pide un token nuevo para que no venza mientras se usa la app.
+                    // Si el servidor dice que la sesión ya no sirve, el interceptor vuelve al login solo.
+                    if (activeSession != null) {
+                        lifecycleScope.launch { SessionRemote.renew() }
+                    }
+                }
+
+                // Si un servicio rechaza el token (venció o es inválido), se vuelve al login.
+                LaunchedEffect(Unit) {
+                    AuthSession.expired.collect {
+                        try {
+                            sessionRepository.closeSession()
+                        } catch (exception: Exception) {
+                            android.util.Log.e("GAJA_SESSION", "Error al cerrar la sesión", exception)
+                        }
+                        activeSession = null
+                        Toast.makeText(
+                            applicationContext,
+                            "Tu sesión venció. Inicia sesión de nuevo.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
 
                 if (isCheckingSession) {
@@ -136,9 +177,27 @@ class MainActivity : ComponentActivity() {
                                         .padding(innerPadding),
                                     color = MaterialTheme.colorScheme.background
                                 ) {
-                                    if (showRecover) {
+                                    val emailForReset = recoveryEmail
+                                    if (emailForReset != null) {
+                                        ResetPasswordScreen(
+                                            initialEmail = emailForReset,
+                                            onBack = { recoveryEmail = null },
+                                            onDone = {
+                                                recoveryEmail = null
+                                                showRecover = false
+                                                recoveryViewModel.reset()
+                                                Toast.makeText(
+                                                    applicationContext,
+                                                    "Listo. Inicia sesión con tu contraseña nueva.",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        )
+                                    } else if (showRecover) {
                                         RecoverAccessScreen(
-                                            onBack = { showRecover = false }
+                                            onBack = { showRecover = false },
+                                            onHaveCode = { recoveryEmail = it },
+                                            viewModel = recoveryViewModel
                                         )
                                     } else if (showRegister) {
                                         RegisterProfileScreen(
@@ -177,7 +236,10 @@ class MainActivity : ComponentActivity() {
                             val onLogout: () -> Unit = {
                                 lifecycleScope.launch {
                                     try {
+                                        // Primero se le avisa al servidor (con el token aún puesto) y después se borra todo.
+                                        SessionRemote.logout()
                                         sessionRepository.closeSession()
+                                        AuthSession.clear()
                                         activeSession = null
                                     } catch (exception: Exception) {
                                         android.util.Log.e(

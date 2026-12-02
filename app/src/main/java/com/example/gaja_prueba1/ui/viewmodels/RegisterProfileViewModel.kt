@@ -6,6 +6,7 @@ import com.example.gaja_prueba1.model.RemoteUsuariosRepository
 import com.example.gaja_prueba1.model.UsuarioException
 import com.example.gaja_prueba1.validation.UserValidator
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +43,8 @@ class RegisterProfileViewModel(
     private val repository: RemoteUsuariosRepository = RemoteUsuariosRepository()
 ) : ViewModel() {
 
+    private var request: Job? = null
+
     private val _state = MutableStateFlow(RegisterProfileState())
     val state: StateFlow<RegisterProfileState> = _state.asStateFlow()
 
@@ -55,12 +58,13 @@ class RegisterProfileViewModel(
 
     /** Vuelve a un formulario vacío (al salir de la pantalla de confirmación). */
     fun reset() {
+        request?.cancel()
         _state.value = RegisterProfileState()
     }
 
     fun submit() {
         val current = _state.value
-        if (current.isSaving) return
+        if (current.isSaving || current.sent != null) return
 
         val nombreError = UserValidator.validateName(current.nombre)
         val emailError = UserValidator.validateEmail(current.email)
@@ -83,10 +87,10 @@ class RegisterProfileViewModel(
             return
         }
 
-        viewModelScope.launch {
-            _state.update { it.copy(isSaving = true, submitError = null) }
+        _state.update { it.copy(isSaving = true, submitError = null) }
+        request = viewModelScope.launch {
             try {
-                repository.register(
+                val profile = repository.register(
                     nombre = current.nombre,
                     email = current.email,
                     password = current.password,
@@ -99,7 +103,7 @@ class RegisterProfileViewModel(
                         isSaving = false,
                         password = "",
                         confirmPassword = "",
-                        sent = SentProfile(current.nombre.trim(), current.rol, current.email.trim())
+                        sent = SentProfile(profile.nombre, profile.rol, profile.email)
                     )
                 }
             } catch (e: CancellationException) {

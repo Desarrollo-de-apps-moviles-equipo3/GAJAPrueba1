@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,6 +71,8 @@ fun MainShellScreen(
     val selected = tabs[selectedIndex]
 
     var reservationSpace by remember { mutableStateOf<Space?>(null) }
+    var suggestedDate by remember { mutableStateOf<String?>(null) }
+    val searchState = rememberSaveableStateHolder()
     var showAllCourts by rememberSaveable { mutableStateOf(false) }
     val reservationViewModel: ReservationViewModel = viewModel()
     val homeViewModel: HomeViewModel = viewModel()
@@ -98,30 +101,48 @@ fun MainShellScreen(
                 ReservationFormScreen(
                     space = reservationSpace!!,
                     userEmail = userEmail,
-                    onBack = { reservationSpace = null },
+                    initialDate = suggestedDate,
+                    onBack = {
+                        reservationSpace = null
+                        suggestedDate = null
+                    },
                     onDone = {
                         reservationSpace = null
+                        suggestedDate = null
+                        showAllCourts = false
+                        searchState.removeState("buscar")
                         selectedIndex = 0
                     },
                     onViewReservations = {
                         reservationSpace = null
+                        suggestedDate = null
+                        showAllCourts = false
+                        searchState.removeState("buscar")
                         selectedIndex = tabs.indexOf(BottomTab.Reservas)
                     },
                     viewModel = reservationViewModel
                 )
             } else if (showAllCourts) {
-                AllCourtsScreen(
-                    spaces = homeState.allSpaces,
-                    isLoading = homeState.isLoading,
-                    errorMessage = homeState.errorMessage,
-                    onRetry = homeViewModel::loadSpaces,
-                    onBack = { showAllCourts = false },
-                    onReserveClick = { space ->
-                        showAllCourts = false
-                        reservationSpace = space
-                        onReserveClick(space)
-                    }
-                )
+                searchState.SaveableStateProvider("buscar") {
+                    AllCourtsScreen(
+                        spaces = homeState.allSpaces,
+                        isLoading = homeState.isLoading,
+                        errorMessage = homeState.errorMessage,
+                        onRetry = homeViewModel::loadSpaces,
+                        onBack = {
+                            showAllCourts = false
+                            searchState.removeState("buscar")
+                        },
+                        onReserveClick = { space, date ->
+                            suggestedDate = date
+                            reservationSpace = space
+                            onReserveClick(space)
+                        },
+                        categories = homeState.categories.map { it.name },
+                        initialCategory = homeState.selectedCategory,
+                        initialQuery = homeState.query
+                    )
+                }
             } else {
                 AnimatedContent(
                     targetState = selected,
@@ -137,7 +158,10 @@ fun MainShellScreen(
                             onViewReservations = {
                                 selectedIndex = tabs.indexOf(BottomTab.Calendario)
                             },
-                            onBrowseCourts = { showAllCourts = true },
+                            onBrowseCourts = {
+                                homeViewModel.refreshSpaces()
+                                showAllCourts = true
+                            },
                             onReserveClick = { space ->
                                 reservationSpace = space
                                 onReserveClick(space)

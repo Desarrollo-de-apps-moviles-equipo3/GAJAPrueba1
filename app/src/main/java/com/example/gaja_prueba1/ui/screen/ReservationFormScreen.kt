@@ -1,11 +1,17 @@
 package com.example.gaja_prueba1.ui.screen
 
+import com.example.gaja_prueba1.ui.components.ServiceLoading
+import com.example.gaja_prueba1.ui.components.SlowServiceNotice
+
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.gaja_prueba1.model.Space
+import com.example.gaja_prueba1.model.SpaceAvailability
 import com.example.gaja_prueba1.ui.theme.EspaciosPalette
 import com.example.gaja_prueba1.ui.viewmodels.ReservationViewModel
 import com.example.gaja_prueba1.validation.ReservationValidator
@@ -39,13 +46,23 @@ fun ReservationFormScreen(
     onBack: () -> Unit,
     onDone: () -> Unit,
     onViewReservations: () -> Unit,
-    viewModel: ReservationViewModel = viewModel()
+    viewModel: ReservationViewModel = viewModel(),
+    initialDate: String? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     var detailsStep by rememberSaveable { mutableStateOf(false) }
+    if (initialDate != null) {
+        BackHandler {
+            if (detailsStep && !state.saved) detailsStep = false else onBack()
+        }
+    }
 
-    LaunchedEffect(space.id, userEmail) {
+    LaunchedEffect(space.id, userEmail, initialDate) {
         viewModel.start(space, userEmail)
+        initialDate?.let { date ->
+            val millis = SpaceAvailability.parseIso(date)
+            if (viewModel.uiState.value.dateMillis != millis) viewModel.onDateSelected(millis)
+        }
     }
 
     if (state.saved) {
@@ -93,6 +110,7 @@ fun ReservationFormScreen(
                 DetailsStep(
                     state = state,
                     onHour = viewModel::onTimeHourSelected,
+                    onRetrySlots = { state.dateMillis?.let(viewModel::onDateSelected) },
                     onResetHours = viewModel::onResetTimeSelection,
                     onReason = viewModel::onReasonChanged,
                     onSubmit = viewModel::submit
@@ -226,17 +244,24 @@ private fun DateStep(
 private fun DetailsStep(
     state: com.example.gaja_prueba1.ui.viewmodels.ReservationUiState,
     onHour: (Int) -> Unit,
+    onRetrySlots: () -> Unit,
     onResetHours: () -> Unit,
     onReason: (String) -> Unit,
     onSubmit: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Text("Horario disponible", color = EspaciosPalette.Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
         Text("Atención de ${"%02d:00".format(state.rules.openingHour)} a ${"%02d:00".format(state.rules.closingHour)}", color = EspaciosPalette.Slate, fontSize = 12.sp)
-        if (state.isLoadingSlots) {
-            Text("Cargando horarios…", color = EspaciosPalette.Slate, fontSize = 12.sp)
+        when {
+            state.isLoadingSlots -> ServiceLoading("Cargando horarios…")
+            state.slotsError != null -> {
+                ErrorLine(state.slotsError)
+                TextButton(onClick = onRetrySlots) { Text("Reintentar") }
+            }
+            ReservationValidator.startHours(state.rules.openingHour, state.rules.closingHour)
+                .none { maxAvailableDurationForUi(state, it) > 0 } ->
+                Text("No quedan horarios disponibles. Vuelve para elegir otra fecha.", color = EspaciosPalette.Slate)
         }
-        state.slotsError?.let { ErrorLine(it) }
         Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -345,7 +370,8 @@ private fun DetailsStep(
         )
         Spacer(Modifier.height(10.dp))
         state.saveError?.let { ErrorLine(it) }
-        Spacer(Modifier.weight(1f))
+        SlowServiceNotice(state.isSaving)
+        Spacer(Modifier.height(12.dp))
         Button(
             onClick = onSubmit,
             enabled = !state.isSaving && !state.isLoadingSlots && state.slotsError == null,

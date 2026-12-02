@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.FilterChip
+import com.example.gaja_prueba1.data.remote.ApiClient
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +33,8 @@ import com.example.gaja_prueba1.model.EstadoPerfil
 import com.example.gaja_prueba1.model.RemoteUsuariosRepository
 import com.example.gaja_prueba1.model.fechaAlta
 import com.example.gaja_prueba1.ui.components.GajaCard
+import com.example.gaja_prueba1.data.remote.ApiConfig
+import com.example.gaja_prueba1.data.remote.AuditoriaApi
 import kotlinx.coroutines.CancellationException
 
 @Composable
@@ -60,23 +65,61 @@ fun AdminNotificationsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) 
 @Composable
 fun AdminSessionHistoryScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val repository = remember { RemoteUsuariosRepository() }
+    val auditApi = remember { ApiClient.create(ApiConfig.USUARIOS_URL, AuditoriaApi::class.java) }
     var userId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showActions by rememberSaveable { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     val users by loadAdminList(attempt) { repository.getAll() }
+    val actions by loadAdminList(attempt, if (showActions) 1L else 0L) {
+        if (showActions) auditApi.listar(100) else emptyList()
+    }
     val selected = users?.getOrNull()?.firstOrNull { it.id == userId }
     val back = if (userId == null) onBack else ({ userId = null })
     BackHandler(enabled = userId != null, onBack = back)
 
     if (selected == null) {
         AdminActivityList("Registro de sesiones", back, modifier) {
-            adminListItems(
-                result = users,
-                error = "No pudimos cargar los perfiles.",
-                empty = "No hay perfiles para consultar.",
-                onRetry = { attempt++ },
-                key = { it.id }
-            ) { user ->
-                AdminActivityCard(user.nombre, user.email, onClick = { userId = user.id })
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !showActions,
+                        onClick = { showActions = false },
+                        label = { Text("Por usuario") }
+                    )
+                    FilterChip(
+                        selected = showActions,
+                        onClick = { showActions = true },
+                        label = { Text("Acciones críticas") }
+                    )
+                }
+            }
+            if (showActions) {
+                adminListItems(
+                    result = actions,
+                    error = "No pudimos cargar el registro de acciones.",
+                    empty = "Aún no hay acciones registradas.",
+                    onRetry = { attempt++ },
+                    key = { it.id }
+                ) { entry ->
+                    val date = entry.fecha.substringBefore('T')
+                    val time = entry.fecha.substringAfter('T', "").take(8)
+                    AdminActivityCard(
+                        actionLabel(entry.accion),
+                        listOf("${entry.actor} · $date $time UTC", entry.detalle.orEmpty())
+                            .filter { it.isNotBlank() }
+                            .joinToString("\n")
+                    )
+                }
+            } else {
+                adminListItems(
+                    result = users,
+                    error = "No pudimos cargar los perfiles.",
+                    empty = "No hay perfiles para consultar.",
+                    onRetry = { attempt++ },
+                    key = { it.id }
+                ) { user ->
+                    AdminActivityCard(user.nombre, user.email, onClick = { userId = user.id })
+                }
             }
         }
     } else {
@@ -96,6 +139,17 @@ fun AdminSessionHistoryScreen(onBack: () -> Unit, modifier: Modifier = Modifier)
             }
         }
     }
+}
+
+private fun actionLabel(code: String): String = when (code) {
+    "USUARIO_APROBADO" -> "Perfil aprobado"
+    "USUARIO_RECHAZADO" -> "Perfil rechazado"
+    "USUARIO_DESACTIVADO" -> "Perfil desactivado"
+    "USUARIO_ACTIVADO" -> "Perfil activado"
+    "USUARIO_CREADO" -> "Usuario creado"
+    "USUARIO_ELIMINADO" -> "Usuario eliminado"
+    "PASSWORD_CAMBIADA" -> "Contraseña cambiada"
+    else -> code.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
 }
 
 @Composable

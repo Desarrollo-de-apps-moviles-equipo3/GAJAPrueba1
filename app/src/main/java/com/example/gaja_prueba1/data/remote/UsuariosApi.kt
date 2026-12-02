@@ -32,7 +32,9 @@ data class UsuarioDto(
     val motivoRechazo: String? = null,
     val notifReservas: Boolean = true,
     val notifAlertas: Boolean = true,
-    val creadoEn: String = ""
+    val creadoEn: String = "",
+    val notifCorreo: Boolean? = null,
+    val notifRecordatorios: Boolean? = null
 )
 
 data class RegistroRequestDto(
@@ -52,9 +54,20 @@ data class ActualizarRequestDto(
     val notifAlertas: Boolean? = null
 )
 
+data class NotificationPreferencesDto(
+    val notifReservas: Boolean = true,
+    val notifAlertas: Boolean = true,
+    val notifCorreo: Boolean = true,
+    val notifRecordatorios: Boolean = true
+)
+
 data class CambiarPasswordDto(val actual: String, val nueva: String)
 
 data class RechazoDto(val motivo: String)
+
+data class AprobarDto(val rol: String)
+
+data class DesactivarDto(val motivo: String)
 
 data class SesionDto(val id: Long, val fecha: String)
 
@@ -87,17 +100,23 @@ interface UsuariosApi {
     @PUT("api/usuarios/{id}")
     suspend fun actualizar(@Path("id") id: Long, @Body body: ActualizarRequestDto): UsuarioDto
 
+    @PATCH("api/usuarios/{id}/preferencias")
+    suspend fun actualizarPreferencias(
+        @Path("id") id: Long,
+        @Body body: NotificationPreferencesDto
+    ): UsuarioDto
+
     @PATCH("api/usuarios/{id}/password")
     suspend fun cambiarPassword(@Path("id") id: Long, @Body body: CambiarPasswordDto)
 
     @PATCH("api/usuarios/{id}/aprobar")
-    suspend fun aprobar(@Path("id") id: Long): UsuarioDto
+    suspend fun aprobar(@Path("id") id: Long, @Body body: AprobarDto): UsuarioDto
 
     @PATCH("api/usuarios/{id}/rechazar")
     suspend fun rechazar(@Path("id") id: Long, @Body body: RechazoDto): UsuarioDto
 
     @PATCH("api/usuarios/{id}/desactivar")
-    suspend fun desactivar(@Path("id") id: Long): UsuarioDto
+    suspend fun desactivar(@Path("id") id: Long, @Body body: DesactivarDto): UsuarioDto
 
     @PATCH("api/usuarios/{id}/activar")
     suspend fun activar(@Path("id") id: Long): UsuarioDto

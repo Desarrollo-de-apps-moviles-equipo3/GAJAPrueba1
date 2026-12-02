@@ -5,14 +5,11 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
+import com.example.gaja_prueba1.BuildConfig
 
 /**
- * Direcciones de los microservicios (repo GAJA-microservicios).
- *
- * El emulador de Android llega al computador mediante 10.0.2.2.
- * En un celular real hay que usar la IPv4 del computador en la red local.
- *
- * Puertos acordados: usuarios 8081, espacios 8082, reservas 8083.
+ * Direcciones de los microservicios (repo GAJA-microservicios), desplegados en Render.
+ * Todas usan HTTPS: la app no permite tráfico http.
  */
 object ApiConfig {
     // Servicios desplegados en Render (plan gratuito: la primera petición tras
@@ -23,6 +20,10 @@ object ApiConfig {
 
     // API externa del clima (Open-Meteo): usa HTTPS.
     const val CLIMA_URL = "https://api.open-meteo.com/"
+
+    /** true si la dirección es de uno de NUESTROS servicios (solo a esos se les manda el token). */
+    fun isOwnService(url: String): Boolean =
+        listOf(USUARIOS_URL, ESPACIOS_URL, RESERVAS_URL).any { url.startsWith(it) }
 }
 
 /** Crea los clientes Retrofit. Cada servicio usa su propia dirección base. */
@@ -30,12 +31,18 @@ object ApiClient {
 
     private val httpClient: OkHttpClient by lazy {
         val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BASIC
+            // En el APK de release no se escribe nada: las URLs llevan correos de usuarios.
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BASIC
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
         }
         OkHttpClient.Builder()
             .connectTimeout(90, TimeUnit.SECONDS)
             .readTimeout(90, TimeUnit.SECONDS)
             .writeTimeout(90, TimeUnit.SECONDS)
+            .addInterceptor(AuthTokenInterceptor())
             .addInterceptor(logging)
             .build()
     }

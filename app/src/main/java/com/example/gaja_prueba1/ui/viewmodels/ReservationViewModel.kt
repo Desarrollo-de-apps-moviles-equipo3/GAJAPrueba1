@@ -10,6 +10,7 @@ import com.example.gaja_prueba1.model.Space
 import com.example.gaja_prueba1.model.ReservationRules
 import com.example.gaja_prueba1.validation.ReservationValidator
 import com.example.gaja_prueba1.data.remote.CreateReservationRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -122,6 +123,8 @@ class ReservationViewModel @JvmOverloads constructor(
                         )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 _uiState.update { current ->
                     if (current.dateMillis != millis || current.space?.id != space.id) {

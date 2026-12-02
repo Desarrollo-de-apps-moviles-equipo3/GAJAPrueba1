@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.gaja_prueba1.ui.components.SlowServiceNotice
 import com.example.gaja_prueba1.ui.components.GajaButton
 import com.example.gaja_prueba1.ui.components.GajaFilterChip
 import com.example.gaja_prueba1.ui.components.GajaTextField
@@ -182,6 +183,7 @@ fun RegisterProfileScreen(
             }
         }
 
+        SlowServiceNotice(state.isSaving)
         GajaButton(
             text = "Solicitar acceso",
             onClick = viewModel::submit,
@@ -243,7 +245,7 @@ fun ProfileRequestSentScreen(sent: SentProfile, onBackToLogin: () -> Unit) {
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            "Tu perfil quedó pendiente de aprobación. Te avisaremos por correo.",
+            "Tu perfil quedó pendiente de aprobación. Podrás iniciar sesión cuando lo aprueben.",
             modifier = Modifier.padding(top = 12.dp),
             color = EspaciosPalette.Slate,
             fontSize = 15.sp,

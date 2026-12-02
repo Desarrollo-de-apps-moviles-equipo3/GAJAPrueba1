@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalContext
+import com.example.gaja_prueba1.notifications.ReservaPush
 import com.example.gaja_prueba1.ui.screen.ProfileScreen
 import com.example.gaja_prueba1.ui.viewmodels.MyProfileViewModel
 import com.example.gaja_prueba1.ui.viewmodels.SupportViewModel
@@ -81,6 +83,11 @@ fun ProfileFlow(
     val profileState by profileViewModel.uiState.collectAsState()
     val activityState by profileViewModel.activity.collectAsState()
     val supportState by supportViewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val profile = profileState.user
+    LaunchedEffect(profile) {
+        if (profile != null) ReservaPush.updatePreferences(context, profile)
+    }
 
     // Al enviarse una solicitud, abrimos el seguimiento.
     LaunchedEffect(supportState.sentCode) {

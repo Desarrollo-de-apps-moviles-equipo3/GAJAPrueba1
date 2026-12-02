@@ -40,6 +40,7 @@ import com.example.gaja_prueba1.model.SupportRequest
 import com.example.gaja_prueba1.model.TicketStatus
 import com.example.gaja_prueba1.model.SupportContact
 import com.example.gaja_prueba1.ui.components.GajaButton
+import com.example.gaja_prueba1.notifications.PushPermissionControl
 import com.example.gaja_prueba1.ui.components.GajaCard
 import com.example.gaja_prueba1.ui.components.GajaFilterChip
 import com.example.gaja_prueba1.ui.components.GajaChipTone
@@ -266,6 +267,7 @@ fun NotificationsScreen(state: MyProfileUiState, actions: NotificationsActions) 
             val enabled = !state.isSavingNotifications
 
             Text("Canales", style = MaterialTheme.typography.titleSmall)
+            PushPermissionControl()
             GajaCard(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     SwitchRow(

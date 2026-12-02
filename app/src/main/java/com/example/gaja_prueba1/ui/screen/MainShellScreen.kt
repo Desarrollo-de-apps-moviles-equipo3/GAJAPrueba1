@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,8 @@ fun MainShellScreen(
     userName: String,
     userEmail: String,
     onReserveClick: (Space) -> Unit = {},
+    pushAlertId: Long? = null,
+    onPushHandled: () -> Unit = {},
     otherTabs: @Composable (
         BottomTab,
         () -> Unit,
@@ -77,6 +80,17 @@ fun MainShellScreen(
     val reservationViewModel: ReservationViewModel = viewModel()
     val homeViewModel: HomeViewModel = viewModel()
     val homeState by homeViewModel.uiState.collectAsState()
+
+    LaunchedEffect(pushAlertId) {
+        if (pushAlertId != null) {
+            reservationSpace = null
+            suggestedDate = null
+            showAllCourts = false
+            searchState.removeState("buscar")
+            selectedIndex = tabs.indexOf(BottomTab.Alertas)
+            onPushHandled()
+        }
+    }
 
     StatusBarIcons(lightIcons = selected == BottomTab.Inicio && reservationSpace == null && !showAllCourts)
 

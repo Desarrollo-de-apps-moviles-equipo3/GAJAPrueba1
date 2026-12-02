@@ -1,5 +1,6 @@
 package com.example.gaja_prueba1
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import com.example.gaja_prueba1.data.AppDatabase
+import com.example.gaja_prueba1.notifications.ReservaPush
 import com.example.gaja_prueba1.data.SessionEntity
 import com.example.gaja_prueba1.data.remote.AuthSession
 import com.example.gaja_prueba1.model.SessionRemote
@@ -55,6 +57,24 @@ import com.example.gaja_prueba1.ui.viewmodels.RecoverAccessViewModel
 class MainActivity : ComponentActivity() {
 
     private val recoveryViewModel: RecoverAccessViewModel by viewModels()
+    private var pushAlertId by mutableStateOf<Long?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readPushIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ReservaPush.enqueue(applicationContext)
+    }
+
+    private fun readPushIntent(intent: Intent?) {
+        if (intent?.action == ReservaPush.OPEN_ALERTS) {
+            pushAlertId = intent.getLongExtra(ReservaPush.ALERT_ID, 0L).takeIf { it > 0 }
+            intent.removeExtra(ReservaPush.ALERT_ID)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +94,7 @@ class MainActivity : ComponentActivity() {
 
         // Recupera el token guardado del último inicio de sesión.
         AuthSession.init(applicationContext)
+        readPushIntent(intent)
 
         setContent {
             val dark = ThemeSettings.isDark
@@ -133,6 +154,8 @@ class MainActivity : ComponentActivity() {
                 // Si un servicio rechaza el token (venció o es inválido), se vuelve al login.
                 LaunchedEffect(Unit) {
                     AuthSession.expired.collect {
+                        ReservaPush.clear(applicationContext)
+                        pushAlertId = null
                         try {
                             sessionRepository.closeSession()
                         } catch (exception: Exception) {
@@ -144,6 +167,17 @@ class MainActivity : ComponentActivity() {
                             "Tu sesión venció. Inicia sesión de nuevo.",
                             Toast.LENGTH_LONG
                         ).show()
+                    }
+                }
+
+                LaunchedEffect(isCheckingSession, activeSession?.email) {
+                    if (!isCheckingSession) {
+                        val session = activeSession
+                        if (session != null && session.role != "Administrador") {
+                            ReservaPush.bind(applicationContext, session.email)
+                        } else {
+                            ReservaPush.clear(applicationContext)
+                        }
                     }
                 }
 
@@ -237,6 +271,8 @@ class MainActivity : ComponentActivity() {
                                 lifecycleScope.launch {
                                     try {
                                         // Primero se le avisa al servidor (con el token aún puesto) y después se borra todo.
+                                        ReservaPush.unregister(applicationContext)
+                                        pushAlertId = null
                                         SessionRemote.logout()
                                         sessionRepository.closeSession()
                                         AuthSession.clear()
@@ -264,6 +300,8 @@ class MainActivity : ComponentActivity() {
                                 MainShellScreen(
                                     userName = userName,
                                     userEmail = session.email,
+                                    pushAlertId = pushAlertId,
+                                    onPushHandled = { pushAlertId = null },
                                     otherTabs = { tab, onOpenReservations, onBackHome, _ ->
                                         when (tab) {
                                             BottomTab.Reservas -> {

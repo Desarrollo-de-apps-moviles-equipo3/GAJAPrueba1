@@ -35,7 +35,9 @@ object AuthSession {
     /** Emite cuando un servicio responde 401 con un token puesto: la sesión venció o ya no es válida. */
     val expired: SharedFlow<Unit> = _expired.asSharedFlow()
 
+    @Synchronized
     fun init(context: Context) {
+        if (prefs != null) return
         val almacen = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = almacen
 
@@ -55,6 +57,7 @@ object AuthSession {
 
     fun token(): String? = cachedToken
 
+    @Synchronized
     fun save(token: String) {
         cachedToken = token
         val almacen = prefs ?: return
@@ -69,13 +72,16 @@ object AuthSession {
         editor.apply()
     }
 
+    @Synchronized
     fun clear() {
         cachedToken = null
         prefs?.edit()?.remove(KEY_TOKEN_CIFRADO)?.remove(KEY_TOKEN_VIEJO)?.apply()
     }
 
     /** Borra el token y avisa a la pantalla principal para que vuelva al login. */
-    fun notifyExpired() {
+    @Synchronized
+    fun notifyExpired(rejectedToken: String? = cachedToken) {
+        if (cachedToken != rejectedToken) return
         clear()
         _expired.tryEmit(Unit)
     }

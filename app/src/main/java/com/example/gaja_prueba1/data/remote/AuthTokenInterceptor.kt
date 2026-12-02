@@ -21,7 +21,7 @@ class AuthTokenInterceptor : Interceptor {
             original.newBuilder().header("Authorization", "Bearer $token").build()
         )
         if (response.code == 401) {
-            AuthSession.notifyExpired()
+            AuthSession.notifyExpired(token)
         }
         return response
     }
